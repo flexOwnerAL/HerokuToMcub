@@ -1,7 +1,9 @@
 # name: FirstComment
 # author: @ReMMods, @KaguraReMM, @remiuc && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Автокомментарии под постами в каналах (нативный порт под MCUB)
+# meta banner: https://github.com/KaguraReMM/presidential/raw/refs/heads/main/Picsart_26-12-24_01-52-46-154.png
+# meta pic: https://github.com/KaguraReMM/presidential/raw/refs/heads/main/Picsart_26-12-24_01-52-46-154.png
 """
 FirstComment — нативный MCUB-fork порт модуля автокомментариев.
 
@@ -217,8 +219,9 @@ _DEFAULT_TEXTS = [
 
 class FirstComment(ModuleBase):
     name = "FirstComment"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@ReMMods, @KaguraReMM, @remiuc && ported to mcub by @rootslop"
+    banner = "https://github.com/KaguraReMM/presidential/raw/refs/heads/main/Picsart_26-12-24_01-52-46-154.png"
     description = {
         "ru": "Автокомментарии под постами в каналах (ускоренная версия)",
         "en": "Auto-comments under channel posts (fast version)",
