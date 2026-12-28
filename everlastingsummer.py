@@ -4,7 +4,7 @@
 
 # name: EverlastingSummer
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.5.0
+# version: 1.6.0
 # description: Бесконечное лето: пролог и день первый визуальной новеллы с сохранениями (нативный порт под MCUB)
 """
 EverlastingSummer — нативный MCUB-fork порт модуля @H_SunMods.
@@ -134,6 +134,27 @@ def _gif(name, url):
 
 def _cg(name):
     return _scene(name, _ASSETS + f"cg/{name}.jpg")
+
+
+# Галерея как в игре: CG дня первого открываются по мере прохождения.
+GALLERY_ITEMS = [
+    ("d1_grasshopper", "Кузнечик"),
+    ("d1_rena_sunset", "Силуэт на закате"),
+    ("d1_food_normal", "Обед в столовой"),
+    ("d1_food_skolop", "Сколопендра"),
+    ("d1_sl_dinner", "Ужин со Славей"),
+    ("d1_sl_dinner_0", "Ужин со Славей — второй кадр"),
+]
+GALLERY_NAMES = {name for name, _title in GALLERY_ITEMS}
+GALLERY_LOCKED_URL = _ASSETS + "bg/int_bus_black.jpg"
+
+DEFAULT_SETTINGS = {
+    "cutscenes": True,      # показывать катсцены с паузой
+    "gifs": True,           # показывать гифки пробуждения/сна
+    "sprites": True,        # спрайты персонажей поверх фона
+    "cut_speed": 3,         # пауза катсцены, секунды
+    "gallery_all": False,   # галерея: все CG сразу, без открытия
+}
 
 
 def _narr(text):
@@ -794,12 +815,15 @@ _UI = {
     "loaded": "Сохранение № {} загружено",
     "empty": "Слот {} пуст",
     "rewrite": "Слот {} уже занят. Перезаписать?",
+    "gallery_header": "<b>Галерея</b>\nОткрыто: {}/{}",
+    "gallery_locked": "🔒 Ещё не открыто — пройди сцену в игре",
+    "settings_header": "<b>Настройки</b>",
 }
 
 
 class EverlastingSummer(ModuleBase):
     name = "EverlastingSummer"
-    version = "1.5.0"
+    version = "1.6.0"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Бесконечное лето: пролог и день первый визуальной новеллы с сохранениями",
@@ -830,6 +854,8 @@ class EverlastingSummer(ModuleBase):
         self.label_index: Dict[str, Any] = {}
         self._state: Dict[str, Any] = self._default_state()
         self._slots: Dict[str, Any] = {}
+        self._settings: Dict[str, Any] = dict(DEFAULT_SETTINGS)
+        self._gallery_seen: List[str] = []
 
     @staticmethod
     def _default_state() -> Dict[str, Any]:
@@ -844,6 +870,12 @@ class EverlastingSummer(ModuleBase):
             self._state = {**self._default_state(), **state}
         slots = await self._db_get_json("slots", {})
         self._slots = slots if isinstance(slots, dict) else {}
+        settings = await self._db_get_json("settings", {})
+        if isinstance(settings, dict):
+            self._settings = {**DEFAULT_SETTINGS, **settings}
+        seen = await self._db_get_json("gallery", [])
+        self._gallery_seen = [x for x in seen if x in GALLERY_NAMES] \
+            if isinstance(seen, list) else []
 
     # ---------- MCUB adapter ----------
     def _p(self) -> str:
@@ -1126,6 +1158,17 @@ class EverlastingSummer(ModuleBase):
         self._slots = slots_data
         await self._db_set_json("slots", slots_data)
 
+    def _set(self, key: str):
+        return self._settings.get(key, DEFAULT_SETTINGS.get(key))
+
+    async def _settings_save(self) -> None:
+        await self._db_set_json("settings", self._settings)
+
+    async def _gallery_unlock(self, name) -> None:
+        if name in GALLERY_NAMES and name not in self._gallery_seen:
+            self._gallery_seen.append(name)
+            await self._db_set_json("gallery", self._gallery_seen)
+
     # ---------- UI ----------
     async def ui(self, target, text, kb=None, photo=None, is_call=False):
         # Как в оригинале: обычное сообщение/inline-форма с фото и
@@ -1142,6 +1185,9 @@ class EverlastingSummer(ModuleBase):
             [{"text": "Начать пролог", "callback": self._cb_new_game}],
             [{"text": "Сохранения", "callback": self._cb_save_menu,
               "args": ("load",)}],
+            [{"text": "Галерея", "callback": self._cb_gallery,
+              "args": (0,)}],
+            [{"text": "Настройки", "callback": self._cb_settings}],
             [{"text": "Дисклеймер", "callback": self._cb_disclaimer}],
         ]
 
@@ -1209,7 +1255,7 @@ class EverlastingSummer(ModuleBase):
         """
         scene = state_data.get("scene") or {}
         url = scene.get("raw_url")
-        sprites = scene.get("sprites")
+        sprites = scene.get("sprites") if self._set("sprites") else None
         if not url or not sprites:
             return url if isinstance(url, str) else None
         import hashlib
@@ -1278,7 +1324,10 @@ class EverlastingSummer(ModuleBase):
         return name in (self.routes_data or {}).get("endings", {}).get("labels", [])
 
     async def go(self, call, state_data):
-        cut_speed = self._cfg_float("cut_speed", 3.0)
+        try:
+            cut_speed = float(self._set("cut_speed"))
+        except (TypeError, ValueError):
+            cut_speed = self._cfg_float("cut_speed", 3.0)
         while True:
             chapter_nodes = (self.dialogs_data or {}).get("prologue", [])
             node_index = state_data.get("idx", 0)
@@ -1328,6 +1377,13 @@ class EverlastingSummer(ModuleBase):
                 continue
 
             if node_type == "scene":
+                await self._gallery_unlock(node.get("name"))
+                if (not self._set("gifs")
+                        and str(node.get("raw_url", "")).lower()
+                        .split("?")[0].endswith(".gif")):
+                    # Гифки выключены в настройках — пропускаем кадр.
+                    state_data["idx"] = node_index + 1
+                    continue
                 state_data["scene"] = {
                     "raw_url": node.get("raw_url"),
                     "location": node.get("location"),
@@ -1339,7 +1395,9 @@ class EverlastingSummer(ModuleBase):
                 state_data["idx"] = node_index + 1
                 next_node = (chapter_nodes[state_data["idx"]]
                              if state_data["idx"] < len(chapter_nodes) else None)
-                if isinstance(next_node, dict) and next_node.get("type") == "scene":
+                if (self._set("cutscenes")
+                        and isinstance(next_node, dict)
+                        and next_node.get("type") == "scene"):
                     duration = node.get("duration")
                     try:
                         delay = float(duration) if duration is not None else cut_speed
@@ -1461,6 +1519,84 @@ class EverlastingSummer(ModuleBase):
         await self.ui(call, _UI["disclaimer"],
                       [[{"text": "Назад", "callback": self._cb_menu}]],
                       self.menu_image, is_call=True)
+
+    # ---------- галерея и настройки, как в игре ----------
+    def gallery_kb(self, index: int):
+        total = len(GALLERY_ITEMS)
+        return [
+            [{"text": "◄", "callback": self._cb_gallery,
+              "args": ((index - 1) % total,)},
+             {"text": f"{index + 1}/{total}", "callback": self._cb_gallery,
+              "args": (index,)},
+             {"text": "➤", "callback": self._cb_gallery,
+              "args": ((index + 1) % total,)}],
+            [{"text": "Назад", "callback": self._cb_menu}],
+        ]
+
+    async def _cb_gallery(self, call, index: int = 0):
+        total = len(GALLERY_ITEMS)
+        index = int(index) % total
+        name, title = GALLERY_ITEMS[index]
+        unlocked = bool(self._set("gallery_all")) or name in self._gallery_seen
+        opened = total if self._set("gallery_all") else len(self._gallery_seen)
+        header = _UI["gallery_header"].format(opened, total)
+        if unlocked:
+            text = f"{header}\n<b>{html.escape(title)}</b>"
+            photo = _ASSETS + f"cg/{name}.jpg"
+        else:
+            text = f"{header}\n{_UI['gallery_locked']}"
+            photo = GALLERY_LOCKED_URL
+        await self.ui(call, text, self.gallery_kb(index), photo,
+                      is_call=True)
+
+    def settings_kb(self):
+        def mark(key):
+            return "✅" if self._set(key) else "❌"
+        return [
+            [{"text": f"Катсцены {mark('cutscenes')}",
+              "callback": self._cb_setting_toggle, "args": ("cutscenes",)}],
+            [{"text": f"Гифки {mark('gifs')}",
+              "callback": self._cb_setting_toggle, "args": ("gifs",)}],
+            [{"text": f"Спрайты персонажей {mark('sprites')}",
+              "callback": self._cb_setting_toggle, "args": ("sprites",)}],
+            [{"text": f"Пауза катсцены: {self._set('cut_speed')} с",
+              "callback": self._cb_setting_speed}],
+            [{"text": f"Галерея: все CG сразу {mark('gallery_all')}",
+              "callback": self._cb_setting_toggle,
+              "args": ("gallery_all",)}],
+            [{"text": "Сбросить галерею",
+              "callback": self._cb_gallery_reset}],
+            [{"text": "Назад", "callback": self._cb_menu}],
+        ]
+
+    async def _cb_settings(self, call):
+        await self.ui(call, _UI["settings_header"], self.settings_kb(),
+                      self.menu_image, is_call=True)
+
+    async def _cb_setting_toggle(self, call, key: str):
+        if key not in DEFAULT_SETTINGS:
+            return
+        self._settings[key] = not bool(self._set(key))
+        await self._settings_save()
+        await self._cb_settings(call)
+
+    async def _cb_setting_speed(self, call):
+        speeds = [0, 1, 2, 3, 5]
+        try:
+            current = float(self._set("cut_speed"))
+        except (TypeError, ValueError):
+            current = 3
+        nxt = speeds[(speeds.index(current) + 1) % len(speeds)] \
+            if current in speeds else 3
+        self._settings["cut_speed"] = nxt
+        await self._settings_save()
+        await self._cb_settings(call)
+
+    async def _cb_gallery_reset(self, call):
+        self._gallery_seen = []
+        await self._db_set_json("gallery", [])
+        await self._answer_call(call, "Галерея сброшена", alert=True)
+        await self._cb_settings(call)
 
     async def _cb_new_game(self, call):
         if not await self.load_data():
