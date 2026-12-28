@@ -3,13 +3,13 @@
 
 # name: EverlastingSummer
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.2
+# version: 1.0.3
 # description: Бесконечное лето: пролог визуальной новеллы с сохранениями (нативный порт под MCUB)
 """
 EverlastingSummer — нативный MCUB-fork порт модуля @H_SunMods.
 
 Пролог «Бесконечного лета»: сценарий и маршруты грузятся с GitHub
-оригинала, диалоги листаются большой кнопкой «ДАЛЕЕ», выборы ведут по веткам,
+оригинала, диалоги листаются кнопкой «➤», как в оригинале, выборы ведут по веткам,
 5 слотов сохранений (state/slots хранятся в db модуля).
 Как в оригинале: обычная inline-форма (subinline.form) — фото сцены
 обычным фото, текст подписью с HTML (parse_mode="html"), кнопки
@@ -101,7 +101,7 @@ _UI = {
 
 class EverlastingSummer(ModuleBase):
     name = "EverlastingSummer"
-    version = "1.0.2"
+    version = "1.0.3"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Бесконечное лето: пролог визуальной новеллы с сохранениями",
@@ -257,42 +257,24 @@ class EverlastingSummer(ModuleBase):
         except Exception:
             pass
 
-    @staticmethod
-    def _button_style(label, callback, style=None) -> str:
-        if style in ("primary", "success", "danger", "link"):
-            return style
-        text = str(label or "").lower()
-        cb = getattr(callback, "__name__", "").lower()
-        if "noop" in cb:
-            return "link"
-        if any(w in text or w in cb for w in (
-                "удалить", "закрыть", "сброс", "заново", "остановить",
-                "очистить", "отмена", "delete", "close", "reset",
-                "restart", "stop", "clear", "cancel", "remove")) or any(
-                m in text for m in ("🗑", "✖", "🚫")):
-            return "danger"
-        if "✅" in text or any(w in text or w in cb for w in (
-                "играть", "продолжить", "подтверд", "сохранить",
-                "применить", "включить", "начать", "play", "continue",
-                "confirm", "save", "apply", "enable")):
-            return "success"
-        if any(w in text or w in cb for w in (
-                "назад", "вернуться", "back", "return", "prev",
-                "next", "page")) or any(
-                m in text for m in ("◀", "🔙", "«", "↩")):
-            return "link"
-        return "primary"
-
     def _inline_button(self, btn: Dict[str, Any]):
-        """Обычная inline-кнопка, как в оригинале (reply_markup)."""
+        """Обычная inline-кнопка, как в оригинале (reply_markup).
+
+        Style — только если задан явно в спеке (в оригинале это лишь
+        success у занятых слотов сохранений). Авто-стилизация по подписи
+        убрана: она давала style="link" кнопке «Назад», а у обычных
+        inline-кнопок Telethon такого стиля нет (link есть только у
+        rich-кнопок) — Button.inline падал с ValueError вне try в
+        _edit_call, и MCUB показывал Critical error на дисклеймере.
+        """
         label = re.sub(r"<[^>]+>", "", str(btn.get("text", ""))).strip() or " "
         kwargs = {"args": tuple(btn.get("args") or ()), "ttl": 86400,
-                  "allow_user": "all",
-                  "style": self._button_style(label, btn.get("callback"),
-                                              btn.get("style"))}
+                  "allow_user": "all"}
+        if btn.get("style"):
+            kwargs["style"] = btn["style"]
         try:
             return self.Button.inline(label, btn.get("callback"), **kwargs)
-        except TypeError:
+        except Exception:
             kwargs.pop("style", None)
             return self.Button.inline(label, btn.get("callback"), **kwargs)
 
@@ -455,19 +437,16 @@ class EverlastingSummer(ModuleBase):
 
     def menu_kb(self):
         return [
-            [{"text": "Начать пролог", "callback": self._cb_new_game,
-              "style": "success"}],
+            [{"text": "Начать пролог", "callback": self._cb_new_game}],
             [{"text": "Сохранения", "callback": self._cb_save_menu,
               "args": ("load",)}],
             [{"text": "Дисклеймер", "callback": self._cb_disclaimer}],
         ]
 
     def start_kb(self):
-        # Раскладка как в оригинале, только «➤» заменена большой
-        # кнопкой на всю ширину — по стрелочке пальцем не попасть.
+        # Точно как в оригинале SunnexGB, включая маленькую «➤».
         return [
-            [{"text": "▶️▶️▶️   ДАЛЕЕ   ▶️▶️▶️",
-              "callback": self._cb_next_step, "style": "success"}],
+            [{"text": "➤", "callback": self._cb_next_step}],
             [{"text": "Сохранить", "callback": self._cb_save_menu,
               "args": ("save",)}],
             [{"text": "Меню", "callback": self._cb_menu}],
@@ -497,7 +476,7 @@ class EverlastingSummer(ModuleBase):
 
     def opening_kb(self):
         return [[{"text": _UI["opening_next"],
-                  "callback": self._cb_opening_done, "style": "success"}]]
+                  "callback": self._cb_opening_done}]]
 
     @staticmethod
     def state_preservation(state_data):
@@ -786,9 +765,9 @@ class EverlastingSummer(ModuleBase):
                 await self.state_set(state)
                 kb = [
                     [{"text": "Да", "callback": self._cb_rewrite_true,
-                      "args": (n,), "style": "success"},
+                      "args": (n,)},
                      {"text": "Нет", "callback": self._cb_save_menu,
-                      "args": ("save",), "style": "danger"}],
+                      "args": ("save",)}],
                     [{"text": "Назад",
                       "callback": self._cb_back_from_saves}],
                 ]
