@@ -4,7 +4,7 @@
 
 # name: FirstComment
 # author: @ReMMods, @KaguraReMM, @remiuc && ported to mcub by @rootslop
-# version: 1.0.5
+# version: 1.0.6
 # description: Автокомментарии под постами в каналах (нативный порт под MCUB)
 """
 FirstComment — нативный MCUB-fork порт модуля автокомментариев.
@@ -41,7 +41,11 @@ from telethon.errors import (
 )
 from telethon.tl.functions.channels import GetFullChannelRequest
 from telethon.tl.functions.messages import GetDiscussionMessageRequest
-from telethon.tl.types import Channel, MessageEntityCustomEmoji
+from telethon.tl.types import (
+    Channel,
+    MessageEntityBlockquote,
+    MessageEntityCustomEmoji,
+)
 from telethon.utils import get_peer_id
 
 from core.lib.loader.module_base import ModuleBase, command, watcher
@@ -178,6 +182,25 @@ def _render_comment(text: str):
     return "".join(out), entities
 
 
+def _help_with_collapsed_quote(help_html: str):
+    """Help HTML -> (plain, entities) with a collapsed blockquote entity.
+
+    HTML tag form is unreliable here: Telethon-MCUB's parser treats
+    <blockquote expandable="false"> as a regular quote (collapsed=None)
+    and older builds may not parse the tag at all, so the quote entity
+    is built manually with collapsed=True and sent via
+    formatting_entities, bypassing parse_mode entirely.
+    """
+    from telethon.extensions import html as tg_html
+
+    text, entities = tg_html.parse(help_html)
+    entities = [e for e in entities
+                if not isinstance(e, MessageEntityBlockquote)]
+    entities.insert(0, MessageEntityBlockquote(
+        offset=0, length=_utf16_len(text), collapsed=True))
+    return text, entities
+
+
 def _bare_id(cid) -> str:
     s = str(int(cid))
     return s[4:] if s.startswith("-100") else str(abs(int(cid)))
@@ -205,7 +228,7 @@ _DEFAULT_TEXTS = [
 
 class FirstComment(ModuleBase):
     name = "FirstComment"
-    version = "1.0.5"
+    version = "1.0.6"
     author = "@ReMMods, @KaguraReMM, @remiuc && ported to mcub by @rootslop"
     description = {
         "ru": "Автокомментарии под постами в каналах (ускоренная версия)",
@@ -614,10 +637,15 @@ class FirstComment(ModuleBase):
     @command("fchelp", doc_ru="Инструкция по использованию модуля",
              doc_en="How to use the module")
     async def cmd_fchelp(self, event) -> None:
-        await self.edit(
-            event,
-            f"<blockquote expandable='false'>{self._ui_texts()['help']}</blockquote>",
-            as_html=True)
+        help_html = self._ui_texts()["help"]
+        try:
+            text, entities = _help_with_collapsed_quote(help_html)
+            await event.edit(text, formatting_entities=entities)
+        except Exception:
+            logger.exception("FirstComment fchelp entities edit failed")
+            await self.edit(
+                event, f"<blockquote expandable>{help_html}</blockquote>",
+                as_html=True)
 
     @command("fctoggle", doc_ru="Вкл/выкл автокомментирование",
              doc_en="Enable/disable auto-comments")
