@@ -1,9 +1,11 @@
+# meta developer: @ReMMods, @KaguraReMM, @remiuc && ported to mcub by @rootslop
+
+# meta banner: https://github.com/KaguraReMM/presidential/raw/refs/heads/main/Picsart_26-12-24_01-52-46-154.png
+
 # name: FirstComment
 # author: @ReMMods, @KaguraReMM, @remiuc && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Автокомментарии под постами в каналах (нативный порт под MCUB)
-# meta banner: https://github.com/KaguraReMM/presidential/raw/refs/heads/main/Picsart_26-12-24_01-52-46-154.png
-# meta pic: https://github.com/KaguraReMM/presidential/raw/refs/heads/main/Picsart_26-12-24_01-52-46-154.png
 """
 FirstComment — нативный MCUB-fork порт модуля автокомментариев.
 
@@ -204,7 +206,7 @@ def require_sub(func):
     @wraps(func)
     async def wrapper(self, event, *args, **kwargs):
         if not await self._check_sub():
-            await self.edit(event, self._strings()["no_sub"], as_html=True)
+            await self.edit(event, self._ui_texts()["no_sub"], as_html=True)
             return
         return await func(self, event, *args, **kwargs)
     return wrapper
@@ -219,9 +221,8 @@ _DEFAULT_TEXTS = [
 
 class FirstComment(ModuleBase):
     name = "FirstComment"
-    version = "1.0.1"
+    version = "1.0.2"
     author = "@ReMMods, @KaguraReMM, @remiuc && ported to mcub by @rootslop"
-    banner = "https://github.com/KaguraReMM/presidential/raw/refs/heads/main/Picsart_26-12-24_01-52-46-154.png"
     description = {
         "ru": "Автокомментарии под постами в каналах (ускоренная версия)",
         "en": "Auto-comments under channel posts (fast version)",
@@ -304,7 +305,7 @@ class FirstComment(ModuleBase):
                 return str(config["command_prefix"])
             return getattr(kernel, "custom_prefix", "?") or "?"
 
-    def _strings(self) -> dict:
+    def _ui_texts(self) -> dict:
         p = self._p()
         return {
             "no_sub": (
@@ -612,7 +613,7 @@ class FirstComment(ModuleBase):
         parts = []
         if prefix_text:
             parts.append(f"<p>{prefix_text}</p>")
-        parts.append(f"<p>{self._strings()['del_panel']}</p>")
+        parts.append(f"<p>{self._ui_texts()['del_panel']}</p>")
         for cid in self.channels:
             label = await self._channel_btn_label(cid)
             parts.append(f"<p>{self._rich_button(label, self._cb_del, (cid,))}</p>")
@@ -648,7 +649,7 @@ class FirstComment(ModuleBase):
         label = await self._channel_display(cid)
         self._remove_channel_data(cid)
         await self._cb_answer(call, "Канал удалён")
-        removed = self._strings()["removed"].format(label)
+        removed = self._ui_texts()["removed"].format(label)
         # В rich-форме href-эмодзи не рендерится, меняем на tg-emoji форму.
         removed = _HREF_EMOJI_RE.sub(
             lambda m: (f'<a href="tg://emoji?id={m.group(1)}">'
@@ -656,7 +657,7 @@ class FirstComment(ModuleBase):
             removed)
         if not self.channels:
             await self._refresh_panel(
-                call, f"<p>{removed}</p><p>{self._strings()['list_empty']}</p>")
+                call, f"<p>{removed}</p><p>{self._ui_texts()['list_empty']}</p>")
             return
         await self._refresh_panel(call, await self._del_panel_text(removed))
 
@@ -675,7 +676,7 @@ class FirstComment(ModuleBase):
              doc_en="How to use the module")
     @require_sub
     async def cmd_fchelp(self, event) -> None:
-        await self.edit(event, self._strings()["help"], as_html=True)
+        await self.edit(event, self._ui_texts()["help"], as_html=True)
 
     @command("fctoggle", doc_ru="Вкл/выкл автокомментирование",
              doc_en="Enable/disable auto-comments")
@@ -684,7 +685,7 @@ class FirstComment(ModuleBase):
         self.active = not self.active
         await self._save_state()
         await self.edit(
-            event, self._strings()["enabled" if self.active else "disabled"],
+            event, self._ui_texts()["enabled" if self.active else "disabled"],
             as_html=True)
 
     @command("fcadd", doc_ru="<@username/id> — добавить канал",
@@ -693,12 +694,12 @@ class FirstComment(ModuleBase):
     async def cmd_fcadd(self, event) -> None:
         args = (self.args_raw(event) or "").strip()
         if not args:
-            await self.edit(event, self._strings()["no_args"], as_html=True)
+            await self.edit(event, self._ui_texts()["no_args"], as_html=True)
             return
         try:
             cid = await self._parse_channel(args)
         except TypeError:
-            await self.edit(event, self._strings()["not_channel"], as_html=True)
+            await self.edit(event, self._ui_texts()["not_channel"], as_html=True)
             return
         except Exception as e:
             await self.edit(
@@ -707,14 +708,14 @@ class FirstComment(ModuleBase):
             return
         label = await self._channel_display(cid)
         if self._has_channel(cid):
-            await self.edit(event, self._strings()["already"].format(label),
+            await self.edit(event, self._ui_texts()["already"].format(label),
                             as_html=True)
             return
         self.channels.append(cid)
         self._rebuild_channel_set()
         await self._save_state()
         asyncio.create_task(self._resolve_linked_chat(cid))
-        await self.edit(event, self._strings()["added"].format(label), as_html=True)
+        await self.edit(event, self._ui_texts()["added"].format(label), as_html=True)
 
     @command("fcdel", doc_ru="[<@username/id>] — панель удаления или удалить канал",
              doc_en="[<@username/id>] — removal panel or remove a channel")
@@ -723,7 +724,7 @@ class FirstComment(ModuleBase):
         args = (self.args_raw(event) or "").strip()
         if not args:
             if not self.channels:
-                await self.edit(event, self._strings()["list_empty"], as_html=True)
+                await self.edit(event, self._ui_texts()["list_empty"], as_html=True)
                 return
             text = await self._del_panel_text()
             try:
@@ -750,13 +751,13 @@ class FirstComment(ModuleBase):
         except Exception:
             cid = None
         if cid is None:
-            await self.edit(event, self._strings()["not_found"], as_html=True)
+            await self.edit(event, self._ui_texts()["not_found"], as_html=True)
             return
         label = await self._channel_display(cid)
         if not self._remove_channel_data(cid):
-            await self.edit(event, self._strings()["not_found"], as_html=True)
+            await self.edit(event, self._ui_texts()["not_found"], as_html=True)
             return
-        await self.edit(event, self._strings()["removed"].format(label), as_html=True)
+        await self.edit(event, self._ui_texts()["removed"].format(label), as_html=True)
 
     @command("fclist", doc_ru="Полная информация о каналах и текстах",
              doc_en="Full info about channels and texts")
@@ -809,7 +810,7 @@ class FirstComment(ModuleBase):
             await self.edit(event, "<b>Укажи текст.</b>", as_html=True)
             return
         await self._set_texts([text])
-        await self.edit(event, self._strings()["text_set"].format(_format_preview(text)),
+        await self.edit(event, self._ui_texts()["text_set"].format(_format_preview(text)),
                         as_html=True)
 
     @command("fcaddtext", doc_ru="<текст> — добавить текст в общий пул",
@@ -824,7 +825,7 @@ class FirstComment(ModuleBase):
         await self._set_texts(texts)
         await self.edit(
             event,
-            self._strings()["text_added"].format(len(texts), _format_preview(text)),
+            self._ui_texts()["text_added"].format(len(texts), _format_preview(text)),
             as_html=True)
 
     @command("fccleartexts", doc_ru="Очистить общие тексты",
@@ -832,7 +833,7 @@ class FirstComment(ModuleBase):
     @require_sub
     async def cmd_fccleartexts(self, event) -> None:
         await self._set_texts([])
-        await self.edit(event, self._strings()["texts_cleared"], as_html=True)
+        await self.edit(event, self._ui_texts()["texts_cleared"], as_html=True)
 
     @command("fcclearalltexts",
              doc_ru="Очистить вообще все тексты (общие и всех каналов)",
@@ -842,7 +843,7 @@ class FirstComment(ModuleBase):
         await self._set_texts([])
         self.channel_texts = {}
         await self._save_state()
-        await self.edit(event, self._strings()["all_texts_cleared"], as_html=True)
+        await self.edit(event, self._ui_texts()["all_texts_cleared"], as_html=True)
 
     @command("fcchaddtext", doc_ru="<@username/id> <текст> — добавить текст для канала",
              doc_en="<@username/id> <text> — add a text for a channel")
@@ -858,7 +859,7 @@ class FirstComment(ModuleBase):
         try:
             cid = await self._parse_channel(parts[0])
         except TypeError:
-            await self.edit(event, self._strings()["not_channel"], as_html=True)
+            await self.edit(event, self._ui_texts()["not_channel"], as_html=True)
             return
         except Exception as e:
             await self.edit(
@@ -872,7 +873,7 @@ class FirstComment(ModuleBase):
         label = await self._channel_display(cid)
         await self.edit(
             event,
-            self._strings()["ch_text_added"].format(label, len(pool),
+            self._ui_texts()["ch_text_added"].format(label, len(pool),
                                                     _format_preview(text)),
             as_html=True)
 
@@ -882,19 +883,19 @@ class FirstComment(ModuleBase):
     async def cmd_fcchcleartexts(self, event) -> None:
         args = (self.args_raw(event) or "").strip()
         if not args:
-            await self.edit(event, self._strings()["no_args"], as_html=True)
+            await self.edit(event, self._ui_texts()["no_args"], as_html=True)
             return
         try:
             cid = await self._parse_channel(args, fallback_int=True)
         except Exception:
-            await self.edit(event, self._strings()["no_args"], as_html=True)
+            await self.edit(event, self._ui_texts()["no_args"], as_html=True)
             return
         key = self._ch_key(cid)
         if key in self.channel_texts:
             del self.channel_texts[key]
             await self._save_state()
         label = await self._channel_display(cid)
-        await self.edit(event, self._strings()["ch_texts_cleared"].format(label),
+        await self.edit(event, self._ui_texts()["ch_texts_cleared"].format(label),
                         as_html=True)
 
     @command("fcdelay", doc_ru="<сек> — задержка перед отправкой (0-60)",
@@ -907,10 +908,10 @@ class FirstComment(ModuleBase):
             if not math.isfinite(val) or not (0.0 <= val <= 60.0):
                 raise ValueError
         except (ValueError, AttributeError):
-            await self.edit(event, self._strings()["bad_delay"], as_html=True)
+            await self.edit(event, self._ui_texts()["bad_delay"], as_html=True)
             return
         await self._set_config("delay", str(val))
-        await self.edit(event, self._strings()["delay_set"].format(val), as_html=True)
+        await self.edit(event, self._ui_texts()["delay_set"].format(val), as_html=True)
 
     # ---------- commenting ----------
     def _get_texts_for_channel(self, bare_ch: str) -> list[str]:
