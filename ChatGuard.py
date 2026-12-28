@@ -4,7 +4,7 @@
 
 # name: ChatGuard
 # author: @KaguraReMM && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Защита чатов и лс от спама, ссылок, стикерпаков и запрещенных слов (нативный порт под MCUB)
 """
 ChatGuard — нативный MCUB-fork порт.
@@ -34,7 +34,7 @@ from telethon.tl.types import (
 )
 
 from core.lib.loader.module_base import ModuleBase, command, watcher
-from core.lib.loader.module_config import ConfigValue, ModuleConfig, String
+from core.lib.loader.module_config import Choice, ConfigValue, ModuleConfig
 
 logger = logging.getLogger(__name__)
 
@@ -71,44 +71,45 @@ _UI = {
 
 class ChatGuard(ModuleBase):
     name = "ChatGuard"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@KaguraReMM && ported to mcub by @rootslop"
     description = {
         "ru": "Защита чатов и лс от спама, ссылок, стикерпаков и запрещенных слов",
         "en": "Protect chats and PMs from spam, links, sticker packs and banned words",
     }
 
+    # Все ключи перечислимые: Choice даёт кнопки выбора в ?fcfg ChatGuard.
     # Булевы значения хранятся строками ("true"/"false") и парсятся в _flag().
     config = ModuleConfig(
         ConfigValue(
             "enabled",
             "true",
-            description="Включить/выключить защиту везде (true/false)",
-            validator=String(),
+            description="Включить/выключить защиту везде",
+            validator=Choice(choices=["true", "false"]),
         ),
         ConfigValue(
             "action",
             "none",
             description="Действие: none (только удалять), mute, ban или block (для лс)",
-            validator=String(),
+            validator=Choice(choices=["none", "mute", "ban", "block"]),
         ),
         ConfigValue(
             "links",
             "true",
-            description="Блокировать ссылки (true/false)",
-            validator=String(),
+            description="Блокировать ссылки",
+            validator=Choice(choices=["true", "false"]),
         ),
         ConfigValue(
             "mentions",
             "false",
-            description="Блокировать упоминания (@username) (true/false)",
-            validator=String(),
+            description="Блокировать упоминания (@username)",
+            validator=Choice(choices=["true", "false"]),
         ),
         ConfigValue(
             "stickers",
             "false",
-            description="Блокировать ВСЕ стикеры подряд (true/false)",
-            validator=String(),
+            description="Блокировать ВСЕ стикеры подряд",
+            validator=Choice(choices=["true", "false"]),
         ),
     )
 
