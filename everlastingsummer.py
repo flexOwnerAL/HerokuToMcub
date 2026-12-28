@@ -4,7 +4,7 @@
 
 # name: EverlastingSummer
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.8.0
+# version: 1.8.1
 # description: Бесконечное лето: пролог, все дни и концовки визуальной новеллы с сохранениями (нативный порт под MCUB)
 """
 EverlastingSummer — нативный MCUB-fork порт модуля @H_SunMods.
@@ -3026,7 +3026,7 @@ class _RenpyParser:
 
 class EverlastingSummer(ModuleBase):
     name = "EverlastingSummer"
-    version = "1.8.0"
+    version = "1.8.1"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Бесконечное лето: пролог, день первый и день второй визуальной новеллы с сохранениями",
@@ -3070,6 +3070,8 @@ class EverlastingSummer(ModuleBase):
         self._local_found: List[str] = []
         self._local_sig = None
         self._gallery_extra: List[str] = []
+        self._me_id: Any = None
+        self._local_counts: Dict[str, int] = {}
 
     @staticmethod
     def _default_state() -> Dict[str, Any]:
@@ -3079,6 +3081,7 @@ class EverlastingSummer(ModuleBase):
     async def on_load(self) -> None:
         await super().on_load()
         self._store_config_schema()
+        await self._ensure_me_id()
         state = await self._db_get_json("state", {})
         if isinstance(state, dict) and state:
             self._state = {**self._default_state(), **state}
@@ -3092,6 +3095,52 @@ class EverlastingSummer(ModuleBase):
             if isinstance(seen, list) else []
 
     # ---------- MCUB adapter ----------
+    async def _ensure_me_id(self):
+        if self._me_id is not None:
+            return self._me_id
+        try:
+            me = await self.client.get_me()
+            self._me_id = getattr(me, "id", None)
+        except Exception:
+            self._me_id = None
+        return self._me_id
+
+    @staticmethod
+    def _call_sender_id(call):
+        seen = set()
+        stack = [call]
+        while stack:
+            obj = stack.pop()
+            if obj is None or id(obj) in seen:
+                continue
+            seen.add(id(obj))
+            for attr in ("sender_id", "user_id"):
+                val = getattr(obj, attr, None)
+                if isinstance(val, int) and val:
+                    return val
+            for attr in ("from_id", "sender", "event", "original_update",
+                         "query", "_event"):
+                val = getattr(obj, attr, None)
+                if val is not None and not isinstance(val, (str, int, float, bool)):
+                    stack.append(val)
+            val = getattr(obj, "id", None)
+            # id самого sender-объекта; у call/message id — не пользователь,
+            # поэтому берём его только у объектов с username/first_name.
+            if isinstance(val, int) and val and (
+                    hasattr(obj, "username") or hasattr(obj, "first_name")):
+                return val
+        return None
+
+    async def _owner_only(self, call) -> bool:
+        """Кнопки игры — только владелец аккаунта юзербота."""
+        me_id = await self._ensure_me_id()
+        sender_id = self._call_sender_id(call)
+        if me_id is not None and sender_id is not None and int(sender_id) == int(me_id):
+            return True
+        await self._answer_call(
+            call, "Это чужая игра — кнопки только для владельца.", alert=True)
+        return False
+
     def _p(self) -> str:
         try:
             return self.get_prefix() or "?"
@@ -3213,7 +3262,7 @@ class EverlastingSummer(ModuleBase):
         """
         label = re.sub(r"<[^>]+>", "", str(btn.get("text", ""))).strip() or " "
         kwargs = {"args": tuple(btn.get("args") or ()), "ttl": 86400,
-                  "allow_user": "all"}
+                  "allow_user": self._me_id}
         if btn.get("style"):
             kwargs["style"] = btn["style"]
         try:
@@ -3351,14 +3400,24 @@ class EverlastingSummer(ModuleBase):
     ]
 
     def _script_dirs(self):
+        home = os.path.expanduser("~")
         dirs = [self._cfg("script_dir", LOCAL_SCRIPT_DIR),
                 LOCAL_SCRIPT_DIR,
                 "/storage/emulated/0/EverlastingSummer",
                 "/sdcard/Download/scenario",
                 "/storage/emulated/0/Download/scenario",
-                os.path.expanduser("~/storage/downloads/scenario"),
-                os.path.expanduser("~/storage/shared/Download/scenario"),
-                os.path.expanduser("~/EverlastingSummer")]
+                "/sdcard/Downloads/scenario",
+                "/storage/emulated/0/Downloads/scenario",
+                "/sdcard/Download",
+                "/storage/emulated/0/Download",
+                os.path.join(home, "storage/downloads/scenario"),
+                os.path.join(home, "storage/downloads"),
+                os.path.join(home, "storage/shared/Download/scenario"),
+                os.path.join(home, "storage/shared/Download"),
+                os.path.join(home, "EverlastingSummer"),
+                os.path.join(home, "scenario"),
+                os.path.join(home, "Downloads/scenario"),
+                os.path.join(home, "Download/scenario")]
         out = []
         for d in dirs:
             if d and d not in out:
@@ -3366,23 +3425,60 @@ class EverlastingSummer(ModuleBase):
         return out
 
     def _find_local_files(self):
-        found = {}
+        """Ищет .rpy широко: EverlastingSummer, Download(s)/scenario,
+        сама папка загрузок, es-tmp/game/scenario и вложенные scenario.
+        Имена без учёта регистра, допускается суффикс .txt от браузера."""
+        wanted = {}
         for key, names in self._LOCAL_FILES:
-            for base in self._script_dirs():
-                for sub in ("", "scenario", os.path.join("game", "scenario")):
-                    for name in names:
-                        p = os.path.join(base, sub, name) if sub else \
-                            os.path.join(base, name)
-                        try:
-                            if os.path.isfile(p) and os.path.getsize(p) > 0:
-                                found[key] = p
-                                break
-                        except OSError:
-                            continue
-                    if key in found:
-                        break
-                if key in found:
-                    break
+            for name in names:
+                wanted[name.lower()] = key
+                wanted[(name + ".txt").lower()] = key
+        found = {}
+        visited = set()
+
+        def scan(base, depth):
+            if len(found) >= len(self._LOCAL_FILES) or depth < 0:
+                return
+            try:
+                real = os.path.realpath(base)
+            except OSError:
+                return
+            if real in visited:
+                return
+            visited.add(real)
+            try:
+                entries = list(os.scandir(base))
+            except OSError:
+                return
+            subdirs = []
+            for entry in entries:
+                try:
+                    if entry.is_file():
+                        key = wanted.get(entry.name.lower())
+                        if key and key not in found and entry.stat().st_size > 0:
+                            found[key] = entry.path
+                    elif entry.is_dir() and not entry.name.startswith("."):
+                        subdirs.append(entry.path)
+                except OSError:
+                    continue
+            if depth == 0:
+                return
+            # Сначала вероятные папки, потом остальные (es-tmp и т.п.).
+            subdirs.sort(key=lambda d: (
+                0 if os.path.basename(d).lower() in
+                ("scenario", "game", "everlastingsummer") else 1,
+                os.path.basename(d).lower()))
+            for d in subdirs:
+                scan(d, depth - 1)
+                if len(found) >= len(self._LOCAL_FILES):
+                    return
+
+        for base in self._script_dirs():
+            # В широкой папке загрузок глубина 3 ловит
+            # Download/es-tmp/game/scenario/day1.rpy.
+            scan(base, 3)
+            if len(found) >= len(self._LOCAL_FILES):
+                break
         return found
 
     def _local_signature(self):
@@ -3398,6 +3494,7 @@ class EverlastingSummer(ModuleBase):
     def _load_local_scripts(self):
         """Читает .rpy с телефона и парсит в узлы. Без сети."""
         files = self._find_local_files()
+        self._local_counts = {}
         if not files:
             return {}, {}, [], []
         parser = _RenpyParser()
@@ -3446,8 +3543,12 @@ class EverlastingSummer(ModuleBase):
             else:
                 tail.append({"type": "chapter_end", "title": "Конец"})
             segments[key] = wrapper + nodes + tail
-            logger.info("%s: local script %s: %d nodes",
-                        self.name, files[key], len(nodes))
+            self._local_counts[key] = sum(
+                1 for n in nodes if isinstance(n, dict)
+                and n.get("type") in ("dialogue", "narration"))
+            logger.info("%s: local script %s: %d nodes, %d text",
+                        self.name, files[key], len(nodes),
+                        self._local_counts[key])
         return segments, parser.routes, sorted(segments.keys(),
                                                key=order.index), \
             list(parser.cg_names)
@@ -3455,11 +3556,12 @@ class EverlastingSummer(ModuleBase):
     def _menu_text(self):
         text = _UI["menu"]
         if self._local_found:
-            text += "\nЛокальный скрипт: " + ", ".join(
-                f"{k}.rpy" for k in self._local_found)
+            text += "\nЛокальный скрипт (текст из файлов): " + ", ".join(
+                f"{k}.rpy ({self._local_counts.get(k, 0)})"
+                for k in self._local_found)
         else:
             text += ("\nЛокальный скрипт не найден: положи .rpy в "
-                     "/sdcard/EverlastingSummer/")
+                     "/sdcard/EverlastingSummer/ или Download/scenario/")
         return text
 
     async def load_data(self, force: bool = False) -> bool:
@@ -3475,7 +3577,15 @@ class EverlastingSummer(ModuleBase):
                                if n not in GALLERY_NAMES]
         prologue_nodes = None
         routes = {}
-        if "prologue" not in segments:
+        if segments:
+            # Файлы на телефоне есть — диалоги и текст только из них.
+            # Встроенный пересказ и JSON-пролог не подмешиваем вообще,
+            # иначе начало/пропущенные дни шли бы не из файлов.
+            all_nodes = []
+            for key, _names in self._LOCAL_FILES:
+                if key in segments:
+                    all_nodes += segments[key]
+        else:
             try:
                 dialogs = await self.json_load(self.dialogs_url)
                 routes = await self.json_load(self.routes_url)
@@ -3484,43 +3594,25 @@ class EverlastingSummer(ModuleBase):
             except Exception:
                 prologue_nodes = None
             if not isinstance(prologue_nodes, list):
-                if not segments:
-                    return False
-                prologue_nodes = [_label("prologue_local"),
-                                  _jump("local_day1_start"
-                                        if "day1" in segments
-                                        else "day1_start")]
-                routes = {}
-        all_nodes = []
-        if "prologue" in segments:
-            all_nodes += segments["prologue"]
-        else:
-            all_nodes += list(prologue_nodes)
-        if "day1" in segments:
-            all_nodes += segments["day1"]
-        else:
+                return False
+            all_nodes = list(prologue_nodes)
             all_nodes += copy.deepcopy(DAY1_NODES)
-        if "day2" in segments:
-            all_nodes += segments["day2"]
-        else:
-            day2 = copy.deepcopy(DAY2_NODES)
-            if "day3" in segments:
-                # встроенный день второй ведёт в локальный третий
-                for node in reversed(day2):
-                    if isinstance(node, dict) and \
-                            node.get("type") == "chapter_end":
-                        node.clear()
-                        node.update(_jump("local_day3_start"))
-                        break
-            all_nodes += day2
-        for key, _names in self._LOCAL_FILES[3:]:
-            if key in segments:
-                all_nodes += segments[key]
+            all_nodes += copy.deepcopy(DAY2_NODES)
         self.dialogs_data = {"prologue": all_nodes}
         self.routes_data = routes if isinstance(routes, dict) else {}
-        self.routes_data.update(copy.deepcopy(DAY1_ROUTES))
-        self.routes_data.update(copy.deepcopy(DAY2_ROUTES))
+        if not segments:
+            self.routes_data.update(copy.deepcopy(DAY1_ROUTES))
+            self.routes_data.update(copy.deepcopy(DAY2_ROUTES))
         self.routes_data.update(local_routes)
+        if segments:
+            sig_key = repr(sig)
+            if self._state.get("script_sig") != sig_key:
+                # Позиция от встроенного пересказа/старых файлов в новом
+                # локальном сценарии бессмысленна — сброс в меню, чтобы
+                # текст не продолжался из пересказа по старому индексу.
+                self._state = {**self._default_state(),
+                               "script_sig": sig_key}
+                await self._db_set_json("state", self._state)
         self.label_index = {}
         for node_index, node in enumerate(all_nodes):
             if isinstance(node, dict) and node.get("type") == "label":
@@ -4020,6 +4112,8 @@ class EverlastingSummer(ModuleBase):
         await self.go(call, state)
 
     async def _cb_prev_step(self, call):
+        if not await self._owner_only(call):
+            return
         if not await self.load_data():
             await self._answer_call(call, "Не удалось загрузить сценарий", alert=True)
             return
@@ -4037,6 +4131,8 @@ class EverlastingSummer(ModuleBase):
 
     # ---------- callbacks ----------
     async def _cb_menu(self, call):
+        if not await self._owner_only(call):
+            return
         state = self.state_get()
         state["mode"] = "menu"
         state["pending"] = None
@@ -4045,6 +4141,8 @@ class EverlastingSummer(ModuleBase):
                       is_call=True)
 
     async def _cb_disclaimer(self, call):
+        if not await self._owner_only(call):
+            return
         await self.ui(call, _UI["disclaimer"],
                       [[{"text": "Назад", "callback": self._cb_menu}]],
                       self.menu_image, is_call=True)
@@ -4063,6 +4161,8 @@ class EverlastingSummer(ModuleBase):
         ]
 
     async def _cb_gallery(self, call, index: int = 0):
+        if not await self._owner_only(call):
+            return
         items = self._gallery_items()
         total = len(items)
         index = int(index) % total
@@ -4102,10 +4202,14 @@ class EverlastingSummer(ModuleBase):
         ]
 
     async def _cb_settings(self, call):
+        if not await self._owner_only(call):
+            return
         await self.ui(call, _UI["settings_header"], self.settings_kb(),
                       self.menu_image, is_call=True)
 
     async def _cb_setting_toggle(self, call, key: str):
+        if not await self._owner_only(call):
+            return
         if key not in DEFAULT_SETTINGS:
             return
         self._settings[key] = not bool(self._set(key))
@@ -4113,6 +4217,8 @@ class EverlastingSummer(ModuleBase):
         await self._cb_settings(call)
 
     async def _cb_setting_speed(self, call):
+        if not await self._owner_only(call):
+            return
         speeds = [0, 1, 2, 3, 5]
         try:
             current = float(self._set("cut_speed"))
@@ -4125,12 +4231,16 @@ class EverlastingSummer(ModuleBase):
         await self._cb_settings(call)
 
     async def _cb_gallery_reset(self, call):
+        if not await self._owner_only(call):
+            return
         self._gallery_seen = []
         await self._db_set_json("gallery", [])
         await self._answer_call(call, "Галерея сброшена", alert=True)
         await self._cb_settings(call)
 
     async def _cb_new_game(self, call):
+        if not await self._owner_only(call):
+            return
         if not await self.load_data():
             await self._answer_call(
                 call, "Не удалось загрузить сценарий", alert=True)
@@ -4138,11 +4248,14 @@ class EverlastingSummer(ModuleBase):
         state = self.state_get()
         state.update({"chapter": "prologue", "idx": 0, "part": 0,
                       "pending": None, "scene": {}, "vars": {},
-                      "history": [], "mode": "play"})
+                      "history": [], "mode": "play",
+                      "script_sig": repr(self._local_sig)})
         await self.state_set(state)
         await self.go(call, state)
 
     async def _cb_next_step(self, call):
+        if not await self._owner_only(call):
+            return
         if not await self.load_data():
             await self._answer_call(
                 call, "Не удалось загрузить сценарий", alert=True)
@@ -4169,6 +4282,8 @@ class EverlastingSummer(ModuleBase):
         await self.go(call, state)
 
     async def _cb_opening_done(self, call):
+        if not await self._owner_only(call):
+            return
         # После опенинга сюжет продолжается: день первый (автобус, лагерь).
         if not await self.load_data():
             await self._answer_call(
@@ -4181,6 +4296,8 @@ class EverlastingSummer(ModuleBase):
         await self.go(call, state)
 
     async def _cb_pick_option(self, call, route_id: str, option_index: int):
+        if not await self._owner_only(call):
+            return
         if not await self.load_data():
             await self._answer_call(
                 call, "Не удалось загрузить сценарий", alert=True)
@@ -4210,6 +4327,8 @@ class EverlastingSummer(ModuleBase):
         await self.go(call, state)
 
     async def _cb_save_menu(self, call, mode: str):
+        if not await self._owner_only(call):
+            return
         state = self.state_get()
         state["slots_from_menu"] = state.get("mode") == "menu"
         state["mode"] = "slots"
@@ -4219,6 +4338,8 @@ class EverlastingSummer(ModuleBase):
                       is_call=True)
 
     async def _cb_back_from_saves(self, call):
+        if not await self._owner_only(call):
+            return
         state = self.state_get()
         if state.get("slots_from_menu"):
             state["slots_from_menu"] = False
@@ -4248,6 +4369,8 @@ class EverlastingSummer(ModuleBase):
         await self._cb_menu(call)
 
     async def _cb_save_action(self, call, mode: str, n: int):
+        if not await self._owner_only(call):
+            return
         slots = self.slots_get()
         state = self.state_get()
         slot_key = str(n)
@@ -4284,6 +4407,8 @@ class EverlastingSummer(ModuleBase):
         await self.go(call, loaded_state)
 
     async def _cb_rewrite_true(self, call, n: int):
+        if not await self._owner_only(call):
+            return
         slots = self.slots_get()
         state = self.state_get()
         slots[str(n)] = self.state_preservation(state)
@@ -4298,6 +4423,7 @@ class EverlastingSummer(ModuleBase):
     async def cmd_bl(self, message):
         """Start your Everlasting Summer, the prologue, the first and second day at camp"""
         message = self._msg(message)
+        await self._ensure_me_id()
         if not await self.load_data():
             await self._answer(message, _UI["bad"])
             return
