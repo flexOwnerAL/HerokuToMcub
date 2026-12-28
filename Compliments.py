@@ -3,8 +3,8 @@
 
 # name: Compliments
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 4.0.3
-# description: Инлайн-комплименты для девушек (нативный порт под MCUB)
+# version: 4.0.5
+# description: Инлайн-комплименты с распределением по полу (нативный порт под MCUB)
 """
 Compliments — нативный MCUB-fork порт модуля @Scp079Modules.
 
@@ -12,8 +12,10 @@ Compliments — нативный MCUB-fork порт модуля @Scp079Modules.
 кому адресовано (или все, если all); дальше анимация строк по одной
 или накоплением, кнопка пропуска ⏩ и финальная строка. Свой список
 комплиментов правится командой cmp и хранится в db модуля.
-Премиум-эмодзи в сообщениях модуля — href-форма, в rich-форме —
-tg-emoji форма; в подписях кнопок премиум-эмодзи нет, как в оригинале.
+Как в оригинале: обычная inline-форма (subinline.form) и обычные
+inline-кнопки (Button.inline). Никакого rich — в оригинале его нет.
+Премиум-эмодзи в сообщениях модуля — href-форма; в подписях кнопок
+премиум-эмодзи нет, как в оригинале.
 
 Команды (префикс свой, динамический):
   ilike [all | @username | id | реплай] — отправить комплимент
@@ -38,7 +40,7 @@ from typing import Any, Dict, List, Optional
 from telethon.errors import FloodWaitError, MessageIdInvalidError
 
 from core.lib.loader.module_base import ModuleBase, command
-from core.lib.loader.module_config import ConfigValue, ModuleConfig, String
+from core.lib.loader.module_config import Choice, ConfigValue, ModuleConfig, String
 
 logger = logging.getLogger(__name__)
 
@@ -113,15 +115,110 @@ DEFAULT_COMPLIMENTS: List[str] = [
     "🍬 привлекательная",
 ]
 
+INTRO_MALE = (
+    "Ты...",
+    "Ты... замечательный...",
+    "Ты... замечательный, а ещё...",
+)
+HEADER_MALE = "Ты... замечательный, а ещё..."
+INTRO_NEUTRAL = (
+    "Ты...",
+    "Ты... замечательный человек...",
+    "Ты... замечательный человек, а ещё...",
+)
+HEADER_NEUTRAL = "Ты... замечательный человек, а ещё..."
+INTRO_ALL_MALE = (
+    "Каждый парень в этом чате...",
+    "Каждый парень в этом чате замечательный...",
+    "Каждый парень в этом чате замечательный, а ещё каждый из них:",
+)
+HEADER_ALL_MALE = "Каждый парень в этом чате замечательный, а ещё каждый из них:"
+INTRO_ALL_NEUTRAL = (
+    "Каждый в этом чате...",
+    "Каждый в этом чате замечательный...",
+    "Каждый в этом чате замечательный, а ещё:",
+)
+HEADER_ALL_NEUTRAL = "Каждый в этом чате замечательный, а ещё:"
+FINAL_MALE = "И САМЫЙ ЛУЧШИЙ НА СВЕТЕ ❤️"
+FINAL_NEUTRAL = "И САМЫЙ ЗАМЕЧАТЕЛЬНЫЙ ЧЕЛОВЕК НА СВЕТЕ ❤️"
+
+DEFAULT_COMPLIMENTS_MALE: List[str] = [
+    "🔥 крутой",
+    "💪 сильный",
+    "🎓 умный",
+    "👐 добрый",
+    "😎 уверенный",
+    "⚡ яркий",
+    "⭐ незабываемый",
+    "🧸 очаровательный",
+    "🥺 милый",
+    "🍬 привлекательный",
+    "🎨 креативный",
+    "☀️ весёлый",
+    "💫 харизматичный",
+    "🛡 надёжный",
+    "🤍 искренний",
+    "🗣 дружелюбный",
+    "🫂 понимающий",
+    "🦁 смелый",
+    "🚀 целеустремлённый",
+    "🎯 собранный",
+    "🌟 талантливый",
+    "😊 тёплый",
+    "✨ изумительный",
+    "💘 шикарный",
+    "😻 симпатичный",
+    "🏆 лучший",
+]
+
+DEFAULT_COMPLIMENTS_NEUTRAL: List[str] = [
+    "✨ изумительный человек",
+    "👐 добрый человек",
+    "🎓 умный человек",
+    "💫 трогательный человек",
+    "🫂 понимающий человек",
+    "🗣 дружелюбный человек",
+    "🤍 искренний человек",
+    "🎨 креативный человек",
+    "☀️ весёлый человек",
+    "⚡ яркий человек",
+    "⭐ незабываемый человек",
+    "😎 неповторимый человек",
+    "🥺 милый человек",
+    "🌟 талантливый человек",
+    "😊 тёплый человек",
+    "🏆 замечательный человек",
+]
+
+_FEMALE_NAMES = {
+    "анна","мария","екатерина","елена","ольга","наталья","татьяна","юлия",
+    "анастасия","дарья","ксения","александра","виктория","полина","софия",
+    "софья","алиса","варвара","вера","надежда","любовь","людмила","галина",
+    "ирина","светлана","оксана","марина","алёна","алена","ева","милана",
+    "кира","вероника","диана","арина","ульяна","мирослава","эмилия","эмили",
+    "эми","яна","лиза","елизавета","маргарита","кристина","валерия","анжелика",
+    "снежана","регина","карина","лина","ника","злата","майя","майа","тая",
+}
+_MALE_NAMES = {
+    "александр","дмитрий","максим","сергей","андрей","алексей","артём","артем",
+    "илья","кирилл","михаил","никита","матвей","роман","егор","арсений",
+    "иван","денис","евгений","даниил","данил","тимофей","владимир","павел",
+    "ярослав","фёдор","федор","георгий","константин","владислав","антон",
+    "игорь","олег","борис","виктор","николай","василий","петр","пётр",
+    "семён","семен","лев","марк","платон","савелий","григорий","степан",
+    "тимур","руслан","артур","дамир","захар","леонид","всеволод","макар",
+}
+_UNISEX_NAMES = {"саша","женя","валя","слава","шура","юра","лёша","леша","дима","миша","костя","гоша","сева","паша","вова","коля","петя","вася","гриша","стёпа","степа","толя","лёня","леня","витя","боря","игря"}
+
 
 
 class Compliments(ModuleBase):
     name = "Compliments"
-    version = "4.0.3"
+    version = "4.0.5"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
-        "ru": "Инлайн-комплименты для девушек",
-        "en": "Inline compliments for girls",
+        "ru": "Инлайн-комплименты для девушек и мальчиков",
+        "en": "Inline compliments for girls and boys",
     }
 
     config = ModuleConfig(
@@ -149,6 +246,11 @@ class Compliments(ModuleBase):
             "allow_skip", "true",
             description="Показывать кнопку пропуска (⏩) во время анимации, true/false",
             validator=String(),
+        ),
+        ConfigValue(
+            "gender", "auto",
+            description="Пол комплиментов: auto (по имени адресата), female, male или neutral",
+            validator=Choice(choices=["auto", "female", "male", "neutral"]),
         ),
         ConfigValue(
             "final_line", DEFAULT_FINAL,
@@ -204,11 +306,48 @@ class Compliments(ModuleBase):
         self._save_task = loop.create_task(
             self._db_set_json("custom_list", self._custom_list))
 
-    def _get_active_list(self) -> tuple[str, List[str]]:
+    def _get_active_list(self, gender: str = "female") -> tuple[str, List[str]]:
         custom = self._get_custom_list()
         if custom:
             return self._s("source_custom"), list(custom)
+        if gender == "male":
+            return self._s("source_default"), list(DEFAULT_COMPLIMENTS_MALE)
+        if gender == "neutral":
+            return self._s("source_default"), list(DEFAULT_COMPLIMENTS_NEUTRAL)
         return self._s("source_default"), list(DEFAULT_COMPLIMENTS)
+
+    @staticmethod
+    def _detect_gender(name: str = "", username: str = "") -> str:
+        """female / male / neutral по имени; неуверенно — neutral."""
+        first = re.split(r"[^A-Za-zА-Яа-яЁё]+", (name or "").strip().lower())[0] if name else ""
+        if first in _FEMALE_NAMES:
+            return "female"
+        if first in _MALE_NAMES:
+            return "male"
+        if first in _UNISEX_NAMES or not first:
+            return "neutral"
+        # Русские имена: женские чаще на -а/-я/-ия, мужские на согласный/-й/-ий.
+        if first.endswith(("ия", "ья")) and first not in ("илья",):
+            return "female"
+        if first.endswith(("а", "я")) and first not in (
+                "никита", "илья", "кузьма", "фома", "савва", "лука"):
+            return "female"
+        if first.endswith(("овь", "евь", "ость")):
+            return "female"
+        if first.endswith(("ий", "ый", "ой", "ей", "ай", "уй")):
+            return "male"
+        if re.search(r"[бвгджзклмнпрстфхцчшщ]$", first):
+            return "male"
+        return "neutral"
+
+    def _resolve_gender(self, forced: str = "", name: str = "",
+                        username: str = "") -> str:
+        if forced in ("female", "male", "neutral"):
+            return forced
+        cfg = self._cfg("gender", "auto").strip().lower()
+        if cfg in ("female", "male", "neutral"):
+            return cfg
+        return self._detect_gender(name, username)
 
     # ---------- MCUB adapter ----------
     def _p(self) -> str:
@@ -348,16 +487,20 @@ class Compliments(ModuleBase):
         except Exception:
             pass
 
-    # ----- rich forms / buttons (как в FirstComment) -----
+    # ----- обычная inline-форма, как в оригинале (без rich) -----
     @staticmethod
-    def _button_style(label, callback, style=None) -> str:
-        """Style rich-кнопки MCUB: primary/success/danger/link."""
-        if style in ("primary", "success", "danger", "link"):
+    def _button_style(label, callback, style=None):
+        """Style обычной inline-кнопки: primary/success/danger.
+
+        link у обычных inline-кнопок нет (он только у rich), поэтому
+        для навигационных кнопок style не задаётся.
+        """
+        if style in ("primary", "success", "danger"):
             return style
         text = str(label or "").lower()
         cb = getattr(callback, "__name__", "").lower()
         if "noop" in cb:
-            return "link"
+            return None
         if any(w in text or w in cb for w in (
                 "удалить", "закрыть", "сброс", "заново", "остановить",
                 "очистить", "блокир", "отмена", "delete", "close",
@@ -370,102 +513,80 @@ class Compliments(ModuleBase):
                 "применить", "включить", "play", "continue", "confirm",
                 "save", "apply", "enable")):
             return "success"
-        if "❌" in text and any(w in cb for w in ("toggle", "set_name")):
-            return "link"
-        if "move" not in cb and (
-                any(w in text or w in cb for w in (
-                    "назад", "вернуться", "back", "return", "prev",
-                    "next", "page")) or any(
-                    m in text for m in ("◀", "🔙", "«", "↩"))
-                or re.fullmatch(r"[\d\s/]+", text.strip())):
-            return "link"
+        if any(w in text or w in cb for w in (
+                "назад", "вернуться", "back", "return", "prev",
+                "next", "page")):
+            return None
         return "primary"
 
-    def _rich_button(self, label: str, callback, args: tuple = (),
-                     style: str | None = None) -> str:
-        label = _HREF_EMOJI_RE.sub(lambda m: m.group(2), str(label))
-        # Без allow_user: кнопки этих модулей должны нажимать другие юзеры,
-        # доступ проверяют сами callback-и по id нажавшего.
-        kwargs = {"args": tuple(args or ()), "ttl": 86400,
-                  "html_tag": True,
-                  "style": self._button_style(label, callback, style)}
+    def _inline_button(self, btn):
+        label = _HREF_EMOJI_RE.sub(
+            lambda m: m.group(2), str(btn.get("text", ""))).strip() or " "
+        # allow_user="all": кнопку комплимента нажимает адресат, а не
+        # владелец; без этого MCUB режет нажатия чужих (и панель).
+        # Доступ проверяют сами callback-и по id нажавшего.
+        kwargs = {"args": tuple(btn.get("args") or ()), "ttl": 86400,
+                  "allow_user": "all"}
+        style = self._button_style(label, btn.get("callback"),
+                                   btn.get("style"))
+        if style:
+            kwargs["style"] = style
         try:
-            return self.Button.rich.inline(label, callback, **kwargs)
+            return self.Button.inline(label, btn.get("callback"), **kwargs)
         except Exception:
             kwargs.pop("style", None)
             try:
-                return self.Button.rich.inline(label, callback, **kwargs)
+                return self.Button.inline(label, btn.get("callback"), **kwargs)
             except Exception:
-                return f"<tg-badge>{html.escape(str(label))}</tg-badge>"
+                kwargs.pop("allow_user", None)
+                return self.Button.inline(label, btn.get("callback"), **kwargs)
 
-    @staticmethod
-    def _richify(text: str) -> str:
-        # В rich-форме href-эмодзи не рендерится, нужен tg-emoji внутри ссылки.
-        text = _HREF_EMOJI_RE.sub(
-            lambda m: (f'<a href="tg://emoji?id={m.group(1)}">'
-                       f'<tg-emoji emoji-id="{m.group(1)}">{m.group(2)}'
-                       f'</tg-emoji></a>'),
-            str(text))
-        return text.replace("\n", "<br/>")
-
-    def _rich_html(self, text: str, rows=None) -> str:
-        parts = [f"<p>{self._richify(text)}</p>"]
-        for row in rows or []:
-            buttons = []
-            for btn in row:
-                if isinstance(btn, dict):
-                    buttons.append(self._rich_button(
-                        btn.get("text", ""), btn.get("callback"),
-                        tuple(btn.get("args") or ()),
-                        style=btn.get("style")))
-                else:
-                    buttons.append(str(btn))
-            if buttons:
-                parts.append(f"<p>{' '.join(buttons)}</p>")
-        return "".join(parts)
+    def _buttons(self, rows):
+        if not rows:
+            return None
+        return [[self._inline_button(btn) if isinstance(btn, dict) else btn
+                 for btn in row] for row in rows]
 
     async def _send_form(self, event, text: str, rows=None,
                          ttl: int = 3600) -> bool:
-        """Rich-форма с кнопками в чат команды. False -> текст без кнопок."""
+        """Обычная inline-форма с кнопками в чат команды."""
         chat_id = getattr(event, "chat_id", None) or getattr(
             self._msg(event), "chat_id", None)
-        try:
-            rich_form = getattr(self.subinline, "rich_form", None)
-            if rich_form is not None and chat_id:
-                success, _msg = await rich_form(
-                    chat_id, self._rich_html(text, rows), ttl=ttl)
+        form = getattr(self.subinline, "form", None)
+        if form is not None and chat_id:
+            try:
+                success, _msg = await form(
+                    chat_id, text, buttons=self._buttons(rows),
+                    ttl=ttl, parse_mode="html")
                 if success:
                     try:
                         await self._msg(event).delete()
                     except Exception:
                         pass
                     return True
-        except Exception as e:
-            logger.warning("%s: rich form failed: %s", self.name, e)
+            except Exception as e:
+                logger.warning("%s: inline form failed: %s", self.name, e)
         await self._answer(event, text)
         return False
 
     async def _edit_call(self, call, text: str, rows=None) -> bool:
-        rich_html = self._rich_html(text, rows)
-        try:
-            edit_rich = getattr(call, "edit_rich", None)
-            if edit_rich is not None:
-                await edit_rich(html=rich_html)
-                return True
-        except Exception as e:
-            if "MessageNotModified" in type(e).__name__:
-                return True
-            logger.warning("%s: panel edit failed: %s", self.name, e)
+        """Правка обычной inline-формы: текст + кнопки."""
+        buttons = self._buttons(rows)
+        targets = [call]
         try:
             from core.lib.types.inline_message import InlineMessage
-            await InlineMessage.from_event(
-                call, kernel=self.kernel).edit_rich(html=rich_html)
-            return True
-        except Exception as e:
-            if "MessageNotModified" in type(e).__name__:
+            targets.append(InlineMessage.from_event(call, kernel=self.kernel))
+        except Exception:
+            pass
+        for target in targets:
+            try:
+                await target.edit(text, buttons=buttons, parse_mode="html")
                 return True
-            logger.warning("%s: panel edit fallback failed: %s", self.name, e)
-            return False
+            except Exception as e:
+                if "MessageNotModified" in type(e).__name__:
+                    return True
+                logger.warning("%s: form edit failed: %s", self.name, e)
+        return False
 
     @staticmethod
     async def _answer_call(call, text: str = "", alert: bool = False) -> None:
@@ -481,44 +602,63 @@ class Compliments(ModuleBase):
         except Exception:
             pass
 
-    @staticmethod
-    def _caller_obj(call):
-        user = getattr(call, "from_user", None)
-        if user is not None:
-            return user
-        for attr in ("_call", "_query", "callback_query", "event", "query"):
-            raw = getattr(call, attr, None)
-            if raw is not None:
-                user = getattr(raw, "from_user", None)
-                if user is not None:
-                    return user
-        return None
-
     @classmethod
     def _caller_id_of(cls, call) -> int:
-        user = cls._caller_obj(call)
-        if isinstance(user, int):
-            return user
-        if isinstance(user, dict):
-            return int(user.get("id", 0) or 0)
-        uid = getattr(user, "id", None) if user is not None else None
-        if uid is None:
+        """Id нажавшего из любого вида MCUB/Telethon callback-объекта."""
+        seen = set()
+        stack = [call]
+        while stack:
+            obj = stack.pop()
+            if obj is None or id(obj) in seen:
+                continue
+            seen.add(id(obj))
+            if isinstance(obj, dict):
+                for key in ("user_id", "sender_id", "from_id", "id"):
+                    val = obj.get(key)
+                    if isinstance(val, int) and val:
+                        return val
+                stack.extend(obj.values())
+                continue
             for attr in ("user_id", "sender_id"):
-                uid = getattr(call, attr, None)
-                if uid:
-                    break
-        if not uid:
-            for attr in ("_call", "_query", "callback_query", "event", "query"):
-                raw = getattr(call, attr, None)
-                if raw is not None:
-                    uid = getattr(raw, "user_id", None) or getattr(
-                        raw, "sender_id", None)
-                    if uid:
-                        break
+                val = getattr(obj, attr, None)
+                if isinstance(val, int) and val:
+                    return val
+            for attr in ("from_user", "from_id", "sender", "_call", "_query",
+                         "callback_query", "event", "query", "original_update",
+                         "_event", "peer_id"):
+                val = getattr(obj, attr, None)
+                if val is not None and not isinstance(val, (str, float, bool)):
+                    if isinstance(val, int) and val:
+                        return val
+                    stack.append(val)
+            val = getattr(obj, "id", None)
+            # id берём только у user-объектов, не у call/message.
+            if isinstance(val, int) and val and (
+                    hasattr(obj, "username") or hasattr(obj, "first_name")
+                    or hasattr(obj, "user_id")):
+                return val
+        return 0
+
+    async def _ensure_owner_id(self) -> Optional[int]:
+        if self._owner_id:
+            return self._owner_id
+        for attr in ("tg_id", "me_id", "_me_id", "owner_id"):
+            val = getattr(self, attr, None) or getattr(
+                getattr(self, "kernel", None), attr, None)
+            if isinstance(val, int) and val:
+                self._owner_id = val
+                return val
         try:
-            return int(uid or 0)
-        except (TypeError, ValueError):
-            return 0
+            me = await self.client.get_me()
+            self._owner_id = getattr(me, "id", None)
+        except Exception:
+            self._owner_id = None
+        return self._owner_id
+
+    async def _is_owner(self, call) -> bool:
+        owner = await self._ensure_owner_id()
+        caller = self._caller_id_of(call)
+        return bool(owner and caller and int(caller) == int(owner))
 
     @staticmethod
     def _fit_block(header: str, lines: List[str], final_line: str = "") -> str:
@@ -567,8 +707,9 @@ class Compliments(ModuleBase):
         target_id: int,
         session_id: str,
         skip_event: asyncio.Event,
+        gender: str = "female",
     ):
-        _, items = self._get_active_list()
+        _, items = self._get_active_list(gender)
 
         if self._cfg_flag("shuffle", False):
             random.shuffle(items)
@@ -582,11 +723,24 @@ class Compliments(ModuleBase):
             mode = "append"
         delay = self._cfg_float("delay", 1.2, 0.5, 5.0)
         final_line = self._cfg("final_line", DEFAULT_FINAL).strip() or DEFAULT_FINAL
+        if final_line == DEFAULT_FINAL:
+            if gender == "male":
+                final_line = FINAL_MALE
+            elif gender == "neutral":
+                final_line = FINAL_NEUTRAL
 
         target_id = target_id or None
         is_all = target_id is None
-        intro = INTRO_ALL if is_all else INTRO_SINGLE
-        header = HEADER_ALL if is_all else HEADER_SINGLE
+        if is_all:
+            intro = {"female": INTRO_ALL, "male": INTRO_ALL_MALE}.get(
+                gender, INTRO_ALL_NEUTRAL)
+            header = {"female": HEADER_ALL, "male": HEADER_ALL_MALE}.get(
+                gender, HEADER_ALL_NEUTRAL)
+        else:
+            intro = {"female": INTRO_SINGLE, "male": INTRO_MALE}.get(
+                gender, INTRO_NEUTRAL)
+            header = {"female": HEADER_SINGLE, "male": HEADER_MALE}.get(
+                gender, HEADER_NEUTRAL)
 
         skip_markup = (
             [[{"text": "⏩", "callback": self._on_skip, "args": (target_id, session_id)}]]
@@ -637,9 +791,11 @@ class Compliments(ModuleBase):
         call,
         target_id: int,
         session_id: str,
+        gender: str = "female",
     ):
         target_id = target_id or None
-        if target_id is not None and self._caller_id_of(call) != target_id:
+        caller = self._caller_id_of(call)
+        if target_id is not None and caller != target_id and not await self._is_owner(call):
             await self._answer_call(call, self._s("not_for_you"), alert=True)
             return
 
@@ -650,7 +806,7 @@ class Compliments(ModuleBase):
         skip_event = asyncio.Event()
         self._active_sessions[session_id] = skip_event
         try:
-            await self._play_animation(call, target_id, session_id, skip_event)
+            await self._play_animation(call, target_id, session_id, skip_event, gender)
         finally:
             self._active_sessions.pop(session_id, None)
 
@@ -661,7 +817,7 @@ class Compliments(ModuleBase):
         session_id: str,
     ):
         target_id = target_id or None
-        allowed = {self._owner_id}
+        allowed = {await self._ensure_owner_id()}
         if target_id is not None:
             allowed.add(target_id)
         if target_id is not None and self._caller_id_of(call) not in allowed:
@@ -675,7 +831,7 @@ class Compliments(ModuleBase):
 
     async def _on_close(self, call, target_id: int):
         target_id = target_id or None
-        allowed = {self._owner_id}
+        allowed = {await self._ensure_owner_id()}
         if target_id is not None:
             allowed.add(target_id)
         if self._caller_id_of(call) not in allowed:
@@ -685,7 +841,7 @@ class Compliments(ModuleBase):
         await call.delete()
 
     async def _on_panel_export(self, call, chat_id: int):
-        if self._caller_id_of(call) != self._owner_id:
+        if not await self._is_owner(call):
             await self._answer_call(call, self._s("owner_only"), alert=True)
             return
 
@@ -704,7 +860,7 @@ class Compliments(ModuleBase):
         await self._answer_call(call, "✅")
 
     async def _on_panel_reset(self, call):
-        if self._caller_id_of(call) != self._owner_id:
+        if not await self._is_owner(call):
             await self._answer_call(call, self._s("owner_only"), alert=True)
             return
 
@@ -738,7 +894,7 @@ class Compliments(ModuleBase):
                 [
                     {"text": self._s("btn_close"),
                      "callback": self._on_close,
-                     "args": (self._owner_id or 0,)},
+                     "args": ((await self._ensure_owner_id()) or 0,)},
                 ],
             ],
             ttl=3600,
@@ -758,20 +914,42 @@ class Compliments(ModuleBase):
         target_id: int = None
         is_all = False
         name = "ты"
+        username = ""
+        raw_name = ""
+        forced_gender = ""
+        # ilike boy|girl|neutral [цель], ilike boys|girls|all
+        words = args.split()
+        gender_words = {
+            "boy": "male", "male": "male", "man": "male",
+            "мальчик": "male", "парень": "male", "мужчина": "male",
+            "girl": "female", "female": "female", "woman": "female",
+            "девочка": "female", "девушка": "female", "женщина": "female",
+            "neutral": "neutral", "нейтрально": "neutral",
+        }
+        all_words = {"boys": "male", "парни": "male", "мальчики": "male",
+                     "girls": "female", "девушки": "female",
+                     "девочки": "female"}
+        if words and words[0].lower() in all_words:
+            is_all = True
+            forced_gender = all_words[words[0].lower()]
+            args = ""
+        elif words and words[0].lower() in gender_words:
+            forced_gender = gender_words[words[0].lower()]
+            args = " ".join(words[1:])
 
         if args.lower() == "all":
             is_all = True
+            args = ""
         elif args:
             target_arg = args.split()[0]
             try:
                 lookup = int(target_arg) if target_arg.lstrip("-").isdigit() else target_arg
                 entity = await self.client.get_entity(lookup)
                 target_id = entity.id
-                name = html.escape(
-                    getattr(entity, "first_name", None)
-                    or getattr(entity, "title", None)
-                    or "ты"
-                )
+                raw_name = (getattr(entity, "first_name", None)
+                            or getattr(entity, "title", None) or "ты")
+                username = getattr(entity, "username", "") or ""
+                name = html.escape(raw_name)
             except Exception:
                 await self._answer(message, self._s("user_not_found"))
                 return
@@ -783,11 +961,15 @@ class Compliments(ModuleBase):
                 name = "ты"
             else:
                 target_id = sender.id
-                name = html.escape(getattr(sender, "first_name", None) or "ты")
+                raw_name = getattr(sender, "first_name", None) or "ты"
+                username = getattr(sender, "username", "") or ""
+                name = html.escape(raw_name)
         elif message.is_private:
             chat = await message.get_chat()
             target_id = chat.id
-            name = html.escape(getattr(chat, "first_name", None) or "ты")
+            raw_name = getattr(chat, "first_name", None) or "ты"
+            username = getattr(chat, "username", "") or ""
+            name = html.escape(raw_name)
         else:
             is_all = True
 
@@ -796,6 +978,10 @@ class Compliments(ModuleBase):
             if is_all
             else self._s("prompt_user").format(uid=target_id, name=name)
         )
+        gender = self._resolve_gender(
+            forced_gender, "" if is_all else raw_name, username)
+        if is_all and not forced_gender and self._cfg("gender", "auto") == "auto":
+            gender = "neutral"
         session_id = uuid.uuid4().hex[:8]
 
         await self._send_form(
@@ -803,7 +989,7 @@ class Compliments(ModuleBase):
             text,
             [
                 [{"text": "🥺", "callback": self._on_open,
-                  "args": (target_id or 0, session_id)}],
+                  "args": (target_id or 0, session_id, gender)}],
                 [{"text": "🚫", "callback": self._on_close,
                   "args": (target_id or 0,)}],
             ],
