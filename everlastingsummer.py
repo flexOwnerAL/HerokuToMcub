@@ -4,7 +4,7 @@
 
 # name: EverlastingSummer
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.4.0
+# version: 1.5.0
 # description: Бесконечное лето: пролог и день первый визуальной новеллы с сохранениями (нативный порт под MCUB)
 """
 EverlastingSummer — нативный MCUB-fork порт модуля @H_SunMods.
@@ -63,7 +63,7 @@ _HREF_EMOJI_RE = re.compile(
 
 PROLOGUE_DIALOGS_URL = "https://raw.githubusercontent.com/SunnexGB/Heroku-Modules/main/Assets/Everlasting_Summer/ddialogs/prologue_only.json"
 ROUTES_URL = "https://raw.githubusercontent.com/SunnexGB/Heroku-Modules/main/Assets/Everlasting_Summer/ddialogs/routes_prologue.json"
-MENU_BACKGROUND_URL = "https://raw.githubusercontent.com/SunnexGB/Heroku-Modules/main/Assets/Everlasting_Summer/images/1920/in_telegram_images/Start_Menu.jpg"
+MENU_BACKGROUND_URL = "https://raw.githubusercontent.com/sovue/es-doc-assets/main/game/images/gui/title_menu/mainmenu_ground.jpg"  # настоящий главный экран игры: доска с меню
 SAVE_BACKGROUND_URL = "https://raw.githubusercontent.com/SunnexGB/Heroku-Modules/main/Assets/Everlasting_Summer/images/1920/in_telegram_images/Save_Menu.png"
 
 # --- День первый: каноничные события, текст пересказан своими словами ---
@@ -122,6 +122,16 @@ def _bg(name, sprites=None):
     return _scene(name, _ASSETS + f"bg/{name}.jpg", sprites)
 
 
+def _anim(name):
+    # Кадр катсцены из скрипта (scene anim intro_*): показывается
+    # как катсцена — следующий узел тоже сцена, go() выдержит паузу.
+    return _scene(name, _ASSETS + f"anim/{name}.jpg")
+
+
+def _gif(name, url):
+    return _scene(name, url)
+
+
 def _cg(name):
     return _scene(name, _ASSETS + f"cg/{name}.jpg")
 
@@ -146,26 +156,26 @@ DAY1_ROUTES = {
     "day1_gate": {
         "question": "<b>Ответить девушке?</b>",
         "options": {
+            "Не отвечать ей": {"jump": "day1_gate_silent", "effects": {}},
             "Ответить": {"jump": "day1_gate_answer", "effects": {"sl_points": 1}},
-            "Промолчать": {"jump": "day1_gate_silent", "effects": {}},
         },
     },
     "day1_electronic": {
         "question": "<b>Алиса гонится за Электроником. Что делать?</b>",
         "options": {
-            "Побежать за ними": {"jump": "day1_electronic_run", "effects": {"us_points": 1}},
+            "Побежать за ним": {"jump": "day1_electronic_run", "effects": {}},
             "Ничего не делать": {"jump": "day1_electronic_stay", "effects": {"dv_points": 1}},
         },
     },
     "day1_cutlet": {
         "question": "<b>Ульяна стащила котлету. Что делать?</b>",
         "options": {
-            "Попытаться отнять": {"jump": "day1_cutlet_take", "effects": {"us_points": 1}},
-            "Ничего не делать": {"jump": "day1_cutlet_leave", "effects": {}},
+            "Попытаться отнять котлету": {"jump": "day1_cutlet_take", "effects": {"us_points": 1}},
+            "Не пытаться отнять котлету": {"jump": "day1_cutlet_leave", "effects": {}},
         },
     },
     "day1_keys": {
-        "question": "<b>На полу лежат ключи от столовой.</b>",
+        "question": "<b>В двери столовой торчат ключи.</b>",
         "options": {
             "Взять ключи": {"jump": "day1_keys_take", "effects": {"took_keys": 1}},
             "Не трогать": {"jump": "day1_keys_leave", "effects": {}},
@@ -188,6 +198,7 @@ DAY1_ROUTES = {
 # Текст — близкий по смыслу пересказ своими словами.
 DAY1_NODES = [
     _label("day1_start"),
+    _gif("anim_prolog1_off", _WAKE_GIF),
     _scene("black", _ASSETS + "bg/int_bus_black.jpg"),
     _narr("<i>День первый.</i>"),
     _bg("int_bus"),
@@ -198,6 +209,11 @@ DAY1_NODES = [
     _bg("ext_bus"),
     _narr("Выхожу наружу. Солнце, зелень, тёплый воздух — и ни следа зимы, в которой я засыпал."),
     _narr("Телефон не ловит сеть. Время на экране будто замерло. Я стою в зимней одежде посреди лета и пытаюсь понять, сон это или нет."),
+    _anim("intro_14"),
+    _anim("intro_15"),
+    _anim("intro_16"),
+    _narr("В памяти всплывает дорога из сна: леса, поля, озёра — и девушка, склонившаяся надо мной и что-то шепчущая на ухо. Потом провал."),
+    _bg("ext_bus"),
     _bg("ext_road_day"),
     _narr("Иду вдоль дороги. Поля, столбы, пустота. Кричу — никто не отвечает. Теории сменяют друг друга: розыгрыш, съёмки, параллельный мир."),
     _narr("Автобус, на котором я приехал, стоит там же, где остановился. Водителя нет и, похоже, не было."),
@@ -221,17 +237,19 @@ DAY1_NODES = [
     _dlg("Девушка", "Привет! Ты только приехал?"),
     {"type": "route", "id": "day1_gate"},
     _label("day1_gate_silent"),
-    _narr("Я молчу, не зная, что ответить. Девушка не обижается."),
+    _narr("Я остолбенел от удивления и не могу вымолвить ни слова. Бежать уже поздно."),
     _scene("ext_camp_entrance_day_sl_normal",
            _ASSETS + "bg/ext_camp_entrance_day.jpg",
            [_spr("sl", "normal", "pioneer", 0.5)]),
-    _dlg("Девушка", "Ты, наверное, новенький. Тебе нужно к вожатой."),
+    _dlg("Девушка", "Я что-то не то сказала?"),
+    _narr("Приходится приложить немало усилий, чтобы выдавить ответ."),
     _dlg("Семён", "Ну… да…"),
     _scene("ext_camp_entrance_day_sl_surprise",
            _ASSETS + "bg/ext_camp_entrance_day.jpg",
            [_spr("sl", "surprise", "pioneer", 0.5)]),
     _dlg("Девушка", "Что?"),
-    _dlg("Семён", "Я говорю — да, только приехал."),
+    _dlg("Семён", "А, нет, я в смысле — только что приехал."),
+    _narr("Быстро поправляюсь, испугавшись, что ляпнул не то."),
     _jump("day1_gate_after"),
     _label("day1_gate_answer"),
     _dlg("Семён", "Ну… да… только что."),
@@ -239,17 +257,17 @@ DAY1_NODES = [
     _scene("ext_camp_entrance_day_sl_smile2",
            _ASSETS + "bg/ext_camp_entrance_day.jpg",
            [_spr("sl", "smile2", "pioneer", 0.5)]),
-    _dlg("Девушка", "Отлично. Сначала зайди к вожатой, Ольге Дмитриевне, она тебя оформит."),
-    _narr("Она объясняет, куда идти, и добавляет, что лагерь у них хороший и я быстро освоюсь."),
+    _dlg("Девушка", "Что же, добро пожаловать!"),
+    _narr("Она широко улыбается. Передо мной совершенно обычная девочка, а у меня в голове стучит кровь."),
     _scene("ext_camp_entrance_day_sl_normal2",
            _ASSETS + "bg/ext_camp_entrance_day.jpg",
            [_spr("sl", "normal", "pioneer", 0.5)]),
-    _dlg("Девушка", "И переоденься, а то в пальто жарко будет."),
-    _dlg("Семён", "Ага… спасибо."),
+    _dlg("Девушка", "Тебе к вожатой надо, она всё расскажет. Идёшь прямо до площади, затем налево, дальше домики. Спросишь, где домик Ольги Дмитриевны."),
+    _dlg("Семён", "Я… эээ…"),
     _scene("ext_camp_entrance_day_sl_smile",
            _ASSETS + "bg/ext_camp_entrance_day.jpg",
            [_spr("sl", "smile", "pioneer", 0.5)]),
-    _dlg("Девушка", "Увидимся ещё!"),
+    _dlg("Девушка", "А мне пора."),
     _bg("ext_camp_entrance_day"),
     _narr("Она уходит по своим делам. Я остаюсь с мыслью, что здесь, похоже, устраивают историческую реконструкцию — слишком уж всё настоящее."),
     _bg("ext_clubs_day"),
@@ -273,7 +291,7 @@ DAY1_NODES = [
     _narr("Кузнечик, рыжая хулиганка и испуганная читательница — лагерь встречает меня во всей красе."),
     _scene("ext_clubs_day_us", _ASSETS + "bg/ext_clubs_day.jpg",
            [_spr("us", "grin", "sport", 0.25)]),
-    _narr("Рыжая довольна собой, подмигивает мне и тоже исчезает, будто ничего не произошло."),
+    _narr("Маленькая рыжая в футболке «СССР» хитро улыбается мне и бросается за убежавшей девочкой."),
     _bg("ext_clubs_day"),
     _narr("Остаюсь один у кружков. Ладно, мне нужно к вожатой."),
     _bg("ext_houses_day"),
@@ -282,11 +300,11 @@ DAY1_NODES = [
     _scene("ext_houses_day_dv", _ASSETS + "bg/ext_houses_day.jpg",
            [_spr("dv", "angry", "pioneer2", 0.5)]),
     _narr("Рыжеволосая девушка, форма повязана на свой лад, взгляд с вызовом. От удивления я просто открываю рот."),
-    _dlg("Рыжая", "Эй, новенький. Рот закрой, муха залетит."),
-    _dlg("Семён", "А… привет?"),
+    _dlg("Рыжая девушка", "Челюсть с пола подними."),
+    _dlg("Рыжая девушка", "Новенький, значит?"),
     _scene("ext_houses_day_dv_normal", _ASSETS + "bg/ext_houses_day.jpg",
            [_spr("dv", "normal", "pioneer2", 0.5)]),
-    _dlg("Рыжая", "Мы ещё увидимся."),
+    _dlg("Рыжая девушка", "Ладно, увидимся!"),
     _bg("ext_houses_day"),
     _narr("Она уходит, не дожидаясь ответа. Кажется, здесь меня уже все знают — кроме меня самого."),
     _bg("ext_square_day"),
@@ -457,10 +475,10 @@ DAY1_NODES = [
     _label("day1_electronic_stay"),
     _scene("ext_dining_hall_away_day_dv_left", _ASSETS + "bg/ext_dining_hall_away_day.jpg",
            [_spr("dv", "angry", "pioneer2", 0.25)]),
-    _narr("Остаюсь на месте. Алиса возвращается и на секунду задерживает на мне взгляд."),
-    _dlg("Алиса", "А ты чего не побежал?"),
-    _dlg("Семён", "А зачем? Это ваши разборки."),
-    _narr("Кажется, она оценила, что я не стал вмешиваться."),
+    _narr("Остаюсь на месте. Алиса, пробегая мимо, останавливается на мгновение."),
+    _dlg("Алиса", "А с тобой мы позже разберёмся!"),
+    _dlg("Семён", "А я что? Я ничего!"),
+    _narr("К словам добавляется вымученная виноватая улыбка. Она не отвечает и бежит догонять Электроника."),
     _bg("ext_dining_hall_away_day"),
     _narr("Алиса уходит. Дорога приводит меня к спортивной площадке."),
     _label("day1_playground"),
@@ -532,14 +550,16 @@ DAY1_NODES = [
     _dlg("Семён", "Эй, а где моя котлета?"),
     {"type": "route", "id": "day1_cutlet"},
     _label("day1_cutlet_take"),
-    _dlg("Семён", "Верни котлету!"),
+    _narr("Грозно смотрю на неё и уже тяну руку, чтобы отнять котлету."),
     _jump("day1_cutlet_after"),
     _label("day1_cutlet_leave"),
-    _narr("Делаю вид, что ничего не заметил. Ульяна всё равно смотрит с хитрым ожиданием."),
+    _narr("Не пытаюсь отнимать. Ульяна всё равно смотрит с хитрым ожиданием."),
     _label("day1_cutlet_after"),
+    _dlg("Ульяна", "Нету у меня её, смотри!"),
+    _narr("Её тарелка пуста: ест она так же быстро, как ворует котлеты."),
     _scene("int_dining_hall_people_day_us_laugh", _ASSETS + "bg/int_dining_hall_people_day.jpg",
            [_spr("us", "laugh", "pioneer", 0.5)]),
-    _dlg("Ульяна", "Ладно-ладно, держи свою котлету. Я тебе добавку принесла!"),
+    _dlg("Ульяна", "Ты не расстраивайся, сейчас что-нибудь придумаем!"),
     _bg("int_dining_hall_people_day"),
     _narr("Она ставит передо мной тарелку и смотрит слишком внимательно для человека с чистой совестью."),
     _cg("d1_food_normal"),
@@ -637,13 +657,13 @@ DAY1_NODES = [
            [_spr("sl", "laugh", "pioneer", 0.5)]),
     _narr("Она смеётся над чем-то своим и выходит."),
     _bg("int_dining_hall_night"),
-    _narr("На полу замечаю оставленные ключи от столовой. Славя уже ушла и ничего не заметила."),
+    _narr("Внимание привлекает связка ключей, торчащая из двери столовой. Славя уже ушла, а где она живёт, я не знаю."),
     {"type": "route", "id": "day1_keys"},
     _label("day1_keys_take"),
-    _narr("Поднимаю ключи и прячу в карман. Зачем — сам не знаю. Может, пригодятся."),
+    _narr("Беру ключи: завтра отдам, а то мало ли, что тут по ночам творится."),
     _jump("day1_after_keys"),
     _label("day1_keys_leave"),
-    _narr("Не трогаю ключи. Чужие вещи и чужие проблемы мне сегодня уже хватило."),
+    _narr("Не трогаю ключи. Зачем они мне, в конце концов?"),
     _label("day1_after_keys"),
     _bg("ext_dining_hall_near_night"),
     _narr("Выхожу из столовой в ночной лагерь."),
@@ -718,6 +738,7 @@ DAY1_NODES = [
     _scene("int_house_of_mt_noitem_night_mt_smile2", _ASSETS + "bg/int_house_of_mt_noitem_night.jpg",
            [_spr("mt", "smile", "pioneer", 0.5)]),
     _dlg("Ольга Дмитриевна", "Вот и хорошо. Ложись спать, завтра рано вставать."),
+    _gif("anim_prolog1_off_sleep", _WAKE_GIF),
     _scene("black3", _ASSETS + "bg/int_bus_black.jpg"),
     _narr("Мы с ней почти одного возраста, но здесь я — пионер, а она — вожатая. Принимаю условия и ложусь спать."),
     _bg("ext_bus"),
@@ -778,7 +799,7 @@ _UI = {
 
 class EverlastingSummer(ModuleBase):
     name = "EverlastingSummer"
-    version = "1.4.0"
+    version = "1.5.0"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Бесконечное лето: пролог и день первый визуальной новеллы с сохранениями",
@@ -1125,9 +1146,10 @@ class EverlastingSummer(ModuleBase):
         ]
 
     def start_kb(self):
-        # Точно как в оригинале SunnexGB, включая маленькую «➤».
+        # Как в оригинале маленькая «➤», плюс та же стрелка назад «◄».
         return [
-            [{"text": "➤", "callback": self._cb_next_step}],
+            [{"text": "◄", "callback": self._cb_prev_step},
+             {"text": "➤", "callback": self._cb_next_step}],
             [{"text": "Сохранить", "callback": self._cb_save_menu,
               "args": ("save",)}],
             [{"text": "Меню", "callback": self._cb_menu}],
@@ -1150,6 +1172,7 @@ class EverlastingSummer(ModuleBase):
         rows = [[{"text": txt, "callback": self._cb_pick_option,
                   "args": (route_id, i)}]
                 for i, txt in enumerate(opts.keys())]
+        rows.append([{"text": "◄", "callback": self._cb_prev_step}])
         rows.append([{"text": "Сохранить", "callback": self._cb_save_menu,
                       "args": ("save",)}])
         rows.append([{"text": "Меню", "callback": self._cb_menu}])
@@ -1168,6 +1191,7 @@ class EverlastingSummer(ModuleBase):
             "pending": copy.deepcopy(state_data.get("pending")),
             "scene": copy.deepcopy(state_data.get("scene")),
             "vars": copy.deepcopy(state_data.get("vars", {})),
+            "history": copy.deepcopy(state_data.get("history", [])),
             "mode": "play",
         }
 
@@ -1375,6 +1399,55 @@ class EverlastingSummer(ModuleBase):
 
             state_data["idx"] = node_index + 1
 
+    # ---------- history (кнопка «◄» назад) ----------
+    @staticmethod
+    def _snapshot(state):
+        return {"idx": state.get("idx", 0),
+                "pending": copy.deepcopy(state.get("pending")),
+                "scene": copy.deepcopy(state.get("scene")),
+                "vars": copy.deepcopy(state.get("vars", {})),
+                "mode": state.get("mode", "play"),
+                "chapter": state.get("chapter")}
+
+    def _push_history(self, state):
+        hist = list(state.get("history") or [])
+        snap = self._snapshot(state)
+        if not hist or hist[-1] != snap:
+            hist.append(snap)
+        state["history"] = hist[-100:]
+
+    async def _render_current(self, call, state):
+        pending = state.get("pending") or {}
+        if pending.get("type") == "route":
+            route_id = pending.get("id")
+            question = ((self.routes_data or {}).get(route_id, {})
+                        .get("question") or _UI["default_route_question"])
+            await self.ui(call, self._scenario_html(question),
+                          self.choice_kb(route_id),
+                          await self._resolve_photo(state), is_call=True)
+            return
+        if pending.get("type") in ("dialogue", "narration"):
+            await self.ui(call, self.render_dialogs(state), self.start_kb(),
+                          await self._resolve_photo(state), is_call=True)
+            return
+        await self.go(call, state)
+
+    async def _cb_prev_step(self, call):
+        if not await self.load_data():
+            await self._answer_call(call, "Не удалось загрузить сценарий", alert=True)
+            return
+        state = self.state_get()
+        hist = list(state.get("history") or [])
+        if not hist:
+            await self._answer_call(call, "Назад некуда", alert=True)
+            return
+        snap = hist.pop()
+        state.update(snap)
+        state["history"] = hist
+        state["mode"] = "play"
+        await self.state_set(state)
+        await self._render_current(call, state)
+
     # ---------- callbacks ----------
     async def _cb_menu(self, call):
         state = self.state_get()
@@ -1397,7 +1470,7 @@ class EverlastingSummer(ModuleBase):
         state = self.state_get()
         state.update({"chapter": "prologue", "idx": 0, "part": 0,
                       "pending": None, "scene": {}, "vars": {},
-                      "mode": "play"})
+                      "history": [], "mode": "play"})
         await self.state_set(state)
         await self.go(call, state)
 
@@ -1407,6 +1480,7 @@ class EverlastingSummer(ModuleBase):
                 call, "Не удалось загрузить сценарий", alert=True)
             return
         state = self.state_get()
+        self._push_history(state)
         pending = state.get("pending") or {}
         if pending.get("type") == "opening":
             await self._cb_opening_done(call)
@@ -1444,6 +1518,7 @@ class EverlastingSummer(ModuleBase):
                 call, "Не удалось загрузить сценарий", alert=True)
             return
         state = self.state_get()
+        self._push_history(state)
         items = list(((self.routes_data or {}).get(route_id, {})
                       .get("options") or {}).items())
         if option_index < 0 or option_index >= len(items):
