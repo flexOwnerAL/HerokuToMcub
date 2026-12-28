@@ -4,7 +4,7 @@
 
 # name: FirstComment
 # author: @ReMMods, @KaguraReMM, @remiuc && ported to mcub by @rootslop
-# version: 1.0.3
+# version: 1.0.4
 # description: Автокомментарии под постами в каналах (нативный порт под MCUB)
 """
 FirstComment — нативный MCUB-fork порт модуля автокомментариев.
@@ -205,7 +205,7 @@ _DEFAULT_TEXTS = [
 
 class FirstComment(ModuleBase):
     name = "FirstComment"
-    version = "1.0.3"
+    version = "1.0.4"
     author = "@ReMMods, @KaguraReMM, @remiuc && ported to mcub by @rootslop"
     description = {
         "ru": "Автокомментарии под постами в каналах (ускоренная версия)",
@@ -614,7 +614,10 @@ class FirstComment(ModuleBase):
     @command("fchelp", doc_ru="Инструкция по использованию модуля",
              doc_en="How to use the module")
     async def cmd_fchelp(self, event) -> None:
-        await self.edit(event, self._ui_texts()["help"], as_html=True)
+        await self.edit(
+            event,
+            f"<blockquote expandable>{self._ui_texts()['help']}</blockquote>",
+            as_html=True)
 
     @command("fctoggle", doc_ru="Вкл/выкл автокомментирование",
              doc_en="Enable/disable auto-comments")
