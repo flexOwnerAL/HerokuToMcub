@@ -3,8 +3,8 @@
 
 # name: EverlastingSummer
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.3
-# description: Бесконечное лето: пролог визуальной новеллы с сохранениями (нативный порт под MCUB)
+# version: 1.2.0
+# description: Бесконечное лето: пролог и день первый визуальной новеллы с сохранениями (нативный порт под MCUB)
 """
 EverlastingSummer — нативный MCUB-fork порт модуля @H_SunMods.
 
@@ -65,6 +65,235 @@ ROUTES_URL = "https://raw.githubusercontent.com/SunnexGB/Heroku-Modules/main/Ass
 MENU_BACKGROUND_URL = "https://raw.githubusercontent.com/SunnexGB/Heroku-Modules/main/Assets/Everlasting_Summer/images/1920/in_telegram_images/Start_Menu.jpg"
 SAVE_BACKGROUND_URL = "https://raw.githubusercontent.com/SunnexGB/Heroku-Modules/main/Assets/Everlasting_Summer/images/1920/in_telegram_images/Save_Menu.png"
 
+# --- День первый: каноничные события, текст пересказан своими словами ---
+_ASSETS = "https://raw.githubusercontent.com/sovue/es-doc-assets/main/game/images/"
+_WAKE_GIF = ("https://raw.githubusercontent.com/SunnexGB/Heroku-Modules/main/"
+             "Assets/Everlasting_Summer/images/1920/anim/anim_prolog1_off.gif")
+
+
+def _scene(name, url):
+    return {"type": "scene", "kind": "bg", "name": name,
+            "action": "load_asset", "raw_url": url}
+
+
+def _narr(text):
+    return {"type": "narration", "text": text}
+
+
+def _dlg(who, text):
+    return {"type": "dialogue", "character": who, "text": text}
+
+
+def _label(name):
+    return {"type": "label", "name": name}
+
+
+def _jump(name):
+    return {"type": "jump", "label": name}
+
+
+DAY1_ROUTES = {
+    "day1_gate": {
+        "question": "<b>Ответить девушке?</b>",
+        "options": {
+            "Ответить": {"jump": "day1_gate_answer", "effects": {"sl_points": 1}},
+            "Промолчать": {"jump": "day1_gate_silent", "effects": {}},
+        },
+    },
+    "day1_electronic": {
+        "question": "<b>Алиса гонится за Электроником. Что делать?</b>",
+        "options": {
+            "Побежать за ними": {"jump": "day1_electronic_run", "effects": {"us_points": 1}},
+            "Ничего не делать": {"jump": "day1_electronic_stay", "effects": {"dv_points": 1}},
+        },
+    },
+    "day1_cutlet": {
+        "question": "<b>Ульяна стащила котлету. Что делать?</b>",
+        "options": {
+            "Попытаться отнять": {"jump": "day1_cutlet_take", "effects": {"us_points": 1}},
+            "Ничего не делать": {"jump": "day1_cutlet_leave", "effects": {}},
+        },
+    },
+    "day1_keys": {
+        "question": "<b>На полу лежат ключи от столовой.</b>",
+        "options": {
+            "Взять ключи": {"jump": "day1_keys_take", "effects": {"took_keys": 1}},
+            "Не трогать": {"jump": "day1_keys_leave", "effects": {}},
+        },
+    },
+    "day1_book": {
+        "question": "<b>Лена читает «Унесённые ветром».</b>",
+        "options": {
+            "Похвалить книгу": {"jump": "day1_book_praise", "effects": {"un_points": 1}},
+            "Ничего не говорить": {"jump": "day1_book_silent", "effects": {}},
+        },
+    },
+}
+
+# Полный день первый: все каноничные события по порядку, текст —
+# подробный пересказ своими словами, без дословных реплик игры.
+DAY1_NODES = [
+    _label("day1_start"),
+    _scene("day1_wake_gif", _WAKE_GIF),
+    _narr("<i>День первый.</i>"),
+    _scene("int_bus_people_day", _ASSETS + "bg/int_bus_people_day.jpg"),
+    _narr("Прихожу в себя в автобусе. Тот же маршрут, то же сиденье у окна — но за стеклом не снег и не серый город, а яркое лето: зелень, пыль, солнце."),
+    _narr("Автобус другой. Вместо привычного городского — старый междугородний Икарус, пустой и гулкий. Пассажиров нет, водителя не видно."),
+    _narr("Первая мысль — проспал остановку. Вторая — что-то куда хуже: телефон показывает полное отсутствие сети, а время будто остановилось."),
+    _narr("Выхожу наружу и оглядываюсь. Дорога, поля, опоры линий электропередач и ни одного знакомого ориентира. Паника подступает волной: куда я вообще попал?"),
+    _scene("ext_bus", _ASSETS + "bg/ext_bus.jpg"),
+    _narr("Делаю короткую пробежку вдоль дороги, будто от этого что-то изменится. Не меняется ничего: лето, тишина и автобус, который уже не кажется обычным транспортом."),
+    _narr("Строю теории одну глупее другой: сон, розыгрыш, съёмки фильма, параллельный мир. Ни одна не объясняет, почему на мне зимняя одежда, а вокруг — июль."),
+    _scene("ext_camp_entrance_day", _ASSETS + "bg/ext_camp_entrance_day.jpg"),
+    _narr("Автобус высадил меня у ворот лагеря. Над входом — название «Совёнок», по бокам статуи пионеров. Место выглядит как картинка из чужого детства."),
+    _narr("Из ворот выходит светловолосая девушка в пионерской форме: белая рубашка, галстук, две длинные косы. Она смотрит на меня без удивления, будто ждала."),
+    _dlg("Девушка", "Привет. Ты только что приехал?"),
+    {"type": "route", "id": "day1_gate"},
+    _label("day1_gate_answer"),
+    _dlg("Семён", "Да… кажется, только что. А где я вообще?"),
+    _dlg("Девушка", "В лагере. Тебе сначала нужно отметиться у вожатой, Ольги Дмитриевны."),
+    _jump("day1_gate_after"),
+    _label("day1_gate_silent"),
+    _narr("Я молчу, не зная, что сказать. Девушка не обижается и сама продолжает разговор."),
+    _dlg("Девушка", "Ты, наверное, новенький. Иди к вожатой, Ольге Дмитриевне, она всё оформит."),
+    _label("day1_gate_after"),
+    _narr("Она объясняет дорогу и уходит по своим делам. Я остаюсь с мыслью, что здесь, похоже, устраивают историческую реконструкцию — слишком уж всё настоящее."),
+    _scene("ext_clubs_day", _ASSETS + "bg/ext_clubs_day.jpg"),
+    _narr("Иду внутрь лагеря. Возле здания кружков замечаю девушку с фиолетовыми волосами. Увидев меня, она заметно смущается и отводит взгляд."),
+    _scene("d1_grasshopper", _ASSETS + "cg/d1_grasshopper.jpg"),
+    _narr("Тут же подбегает маленькая рыжая девочка в красной футболке с надписью «СССР» — и суёт фиолетоволосой прямо под нос живого кузнечика."),
+    _narr("Та вскрикивает и убегает. Рыжая довольна собой, подмигивает мне и тоже исчезает, будто ничего не произошло."),
+    _scene("ext_houses_day", _ASSETS + "bg/ext_houses_day.jpg"),
+    _narr("Иду дальше мимо жилых домиков. Лагерь живёт обычной жизнью: смех, разговоры, кто-то куда-то спешит. Только я здесь лишний."),
+    _narr("Вдруг — хлопок по плечу. Оборачиваюсь: рыжеволосая девушка, форма повязана на свой лад, взгляд с вызовом. От удивления я просто открываю рот."),
+    _dlg("Рыжая", "Эй, новенький. Рот закрой, муха залетит. Мы ещё увидимся."),
+    _narr("Она уходит, не дожидаясь ответа. Кажется, здесь меня уже все знают — кроме меня самого."),
+    _scene("ext_square_day", _ASSETS + "bg/ext_square_day.jpg"),
+    _narr("Выхожу на площадь. В центре — памятник человеку в очках. На табличке фамилия: Генда. Такого деятеля я не помню, а ведь должен был бы."),
+    _narr("Площадь, флагшток, домики по кругу. Всё как в советском пионерлагере из учебников — только я почему-то внутри этой картинки."),
+    _scene("ext_boathouse_day", _ASSETS + "bg/ext_boathouse_day.jpg"),
+    _narr("Сворачиваю с площади направо и попадаю на пристань. У воды — та самая светловолосая девушка с ворот, теперь в купальнике."),
+    _dlg("Девушка", "Ты свернул не туда. Домик вожатой в другой стороне."),
+    _narr("Она переодевается в форму и решает проводить меня сама. По дороге представляется: Славяна, но просит называть просто Славей."),
+    _dlg("Славя", "Я помощница вожатой, так что если что — обращайся. Лагерь у нас хороший, освоишься."),
+    _scene("ext_path_day", _ASSETS + "bg/ext_path_day.jpg"),
+    _narr("Идём обратно через площадь и мимо домиков. Славя рассказывает о лагере спокойно и буднично, будто взрослый человек в зимней одежде — норма."),
+    _narr("По дороге видим погоню: рыжая девушка гонится за девочкой в футболке «СССР». Славя останавливает младшую и строго отчитывает."),
+    _dlg("Славя", "Ульяна, опять ты за своё? Ольга Дмитриевна узнает — мало не покажется."),
+    _narr("Так я узнаю имя маленькой рыжей: Ульяна. Она ничуть не раскаивается и убегает дальше."),
+    _scene("ext_house_of_mt_day", _ASSETS + "bg/ext_house_of_mt_day.jpg"),
+    _narr("Домик вожатой окружён сиренью, у входа гамак. Изнутри слышно, как Ольга Дмитриевна отчитывает Ульяну за издевательства над Леной."),
+    _narr("Имя я ослышиваюсь и на секунду принимаю Лену за Рену — героиню одного аниме. От этого становится ещё тревожнее."),
+    _scene("d1_rena_sunset", _ASSETS + "cg/d1_rena_sunset.jpg"),
+    _narr("На мгновение перед глазами — тёмный силуэт с чем-то в руке. Моргаю, и видение пропадает. Наверное, жара и нервы."),
+    _narr("Из домика выходит Лена — та самая фиолетоволосая. Славя пытается её успокоить, но, заметив меня, Лена снова убегает."),
+    _scene("int_house_of_mt_day", _ASSETS + "bg/int_house_of_mt_day.jpg"),
+    _narr("Заходим внутрь. Вожатая Ольга Дмитриевна встречает меня так, будто ждала опоздавшего пионера, а не человека из другого времени."),
+    _dlg("Ольга Дмитриевна", "Заходи, Семён. Ты на неделю опоздал к заезду, но ничего, наверстаешь."),
+    _dlg("Семён", "А когда будет следующий автобус? Мне нужно обратно."),
+    _narr("Прямого ответа нет. Вожатая переводит разговор на оформление, будто вопрос об автобусе вообще не прозвучал."),
+    _dlg("Семён", "Хотя бы скажите, где мы находимся. Родителям письмо написать."),
+    _dlg("Ольга Дмитриевна", "С твоими родителями я полчаса назад по телефону разговаривала, в райцентре. Тебе туда нельзя, а письмо потом напишешь."),
+    _narr("Родители, райцентр, телефон — всё звучит уверенно и совершенно не сходится с моей жизнью. Спорить бесполезно: мне выдают летнюю форму."),
+    _narr("Зимнюю одежду и пальто оставляю в домике вожатой. Переодевшись, выхожу прогуляться по лагерю и подумать."),
+    _scene("ext_houses_day_again", _ASSETS + "bg/ext_houses_day.jpg"),
+    _narr("У домиков меня окликает пионер в очках. Представляется Электроником, фамилия — Сыроежкин, и сразу берётся показывать лагерь."),
+    _dlg("Электроник", "Ты новенький? Пошли, всё покажу. Тут не заблудишься, если знать места."),
+    _scene("ext_square_day_2", _ASSETS + "bg/ext_square_day.jpg"),
+    _narr("На площади Электроник представляет меня Лене. Она читает книгу и при разговоре снова смущается, но хотя бы не убегает."),
+    _scene("ext_dining_hall_near_day", _ASSETS + "bg/ext_dining_hall_near_day.jpg"),
+    _narr("Дальше — столовая. Электроник показывает здание и заодно предупреждает о местной рыжей грозе."),
+    _dlg("Электроник", "А это Алиса Двачевская. Только не вздумай называть её ДваЧе, она этого терпеть не может."),
+    _narr("Разумеется, Алиса всё слышит. Та самая рыжая с хлопком по плечу. Она бросается за Электроником, и тот срывается с места."),
+    {"type": "route", "id": "day1_electronic"},
+    _label("day1_electronic_run"),
+    _narr("Бегу следом, сам не понимая зачем. Погоня быстро уводит нас от столовой к спортивной площадке."),
+    _jump("day1_playground"),
+    _label("day1_electronic_stay"),
+    _narr("Остаюсь на месте. Алиса на секунду задерживает на мне взгляд — кажется, она оценила, что я не стал вмешиваться."),
+    _label("day1_playground"),
+    _scene("ext_playground_day", _ASSETS + "bg/ext_playground_day.jpg"),
+    _narr("В любом случае дорога приводит на футбольное поле. Там Ульяна гоняет мяч и тут же предлагает мне сыграть."),
+    _dlg("Ульяна", "Новенький, давай с нами! Нам как раз игрока не хватает."),
+    _dlg("Семён", "Не могу, у меня формы подходящей нет."),
+    _narr("Отказываюсь. Ульяна пожимает плечами и возвращается к игре, а я иду обратно к площади."),
+    _scene("ext_square_sunset", _ASSETS + "bg/ext_square_sunset.jpg"),
+    _narr("День клонится к вечеру. Сижу на площади и пытаюсь собрать в голове всё увиденное: лагерь, пионеры, Генда, райцентр. Картина не складывается."),
+    _narr("Из динамика звучит сигнал к ужину. Ольга Дмитриевна ведёт меня в столовую и по дороге приказывает Алисе привести форму в порядок."),
+    _scene("int_dining_hall_people_day", _ASSETS + "bg/int_dining_hall_people_day.jpg"),
+    _narr("В столовой шумно и пахнет едой. Меня сажают за стол рядом с Ульяной — и это, как выясняется, было ошибкой."),
+    _narr("Пока я отвлекаюсь, Ульяна незаметно стаскивает с моей тарелки котлету. Смотрит невинно, будто так и было."),
+    {"type": "route", "id": "day1_cutlet"},
+    _label("day1_cutlet_take"),
+    _dlg("Семён", "Эй, это была моя котлета! Верни."),
+    _narr("Ульяна смеётся и уворачивается. Отнять не получается, но она явно довольна, что я не остался равнодушным."),
+    _jump("day1_skolop"),
+    _label("day1_cutlet_leave"),
+    _narr("Делаю вид, что ничего не заметил. Ульяна всё равно смотрит с хитрым ожиданием — сюрприз ещё впереди."),
+    _label("day1_skolop"),
+    _scene("d1_food_normal", _ASSETS + "cg/d1_food_normal.jpg"),
+    _narr("Ульяна приносит мне добавку с котлетой и смотрит слишком внимательно для человека с чистой совестью."),
+    _scene("d1_food_skolop", _ASSETS + "cg/d1_food_skolop.jpg"),
+    _narr("Поднимаю котлету — а под котлетой лежит сколопендра. Ужин испорчен окончательно."),
+    _dlg("Семён", "Ульяна!"),
+    _scene("ext_path_sunset", _ASSETS + "bg/ext_path_sunset.jpg"),
+    _narr("Бросаюсь за ней. Погоня идёт через весь лагерь: площадь, домики, тропинки. Ульяна быстрее и знает все ходы."),
+    _scene("ext_road_sunset", _ASSETS + "bg/ext_road_sunset.jpg"),
+    _narr("Теряю её и сам теряюсь. Лес, дорога, сумерки — и ни одного указателя. В лагерь возвращаюсь уже к вечеру, голодный и злой."),
+    _scene("bus_stop", _ASSETS + "bg/bus_stop.jpg"),
+    _narr("Выхожу к автобусной остановке. Автобуса нет и, похоже, не будет. Сижу и смотрю на пустую дорогу до самой темноты."),
+    _scene("ext_no_bus_sunset", _ASSETS + "bg/ext_no_bus_sunset.jpg"),
+    _narr("Мысли крутятся по кругу: автобус 410, зима, лето, лагерь из снов. Ответов нет, а ночь уже близко."),
+    _scene("ext_square_night", _ASSETS + "bg/ext_square_night.jpg"),
+    _narr("Ночью на площади меня находит Славя. Она знает про испорченный ужин и предлагает поесть вместе: как помощница вожатой, у неё есть ключи от столовой."),
+    _dlg("Славя", "Пошли, я тебя накормлю. Не спать же голодным в первый день."),
+    _scene("ext_dining_hall_away_night", _ASSETS + "bg/ext_dining_hall_away_night.jpg"),
+    _narr("У запертой столовой встречаем Алису: она пытается вскрыть дверь, чтобы стащить булок с кефиром."),
+    _dlg("Семён", "Сюда Славя идёт, с ключами."),
+    _narr("Алиса мгновенно исчезает в темноте. Славе о попытке взлома я ничего не рассказываю."),
+    _scene("int_dining_hall_night", _ASSETS + "bg/int_dining_hall_night.jpg"),
+    _narr("Славя открывает столовую, и мы ужинаем булками с кефиром в пустом зале. После всего дня это кажется почти домашним."),
+    _scene("d1_sl_dinner", _ASSETS + "cg/d1_sl_dinner.jpg"),
+    _dlg("Славя", "Ну как тебе первый день в лагере?"),
+    _dlg("Семён", "Странно. Но, наверное, удовлетворительно. Люди тут… нормальные."),
+    _narr("Ловлю себя на мысли, что обитатели лагеря и правда обычные люди, а не часть какого-то заговора. От этого и легче, и страшнее."),
+    _dlg("Славя", "Как-нибудь сходим вместе на пляж. А теперь пора по домикам, поздно уже."),
+    _scene("d1_sl_dinner_0", _ASSETS + "cg/d1_sl_dinner_0.jpg"),
+    _narr("Собираемся уходить. На полу замечаю оставленные ключи от столовой. Славя уже у двери и ничего не заметила."),
+    {"type": "route", "id": "day1_keys"},
+    _label("day1_keys_take"),
+    _narr("Поднимаю ключи и прячу в карман. Зачем — сам не знаю. Может, пригодятся. А может, это плохая идея."),
+    _jump("day1_after_keys"),
+    _label("day1_keys_leave"),
+    _narr("Не трогаю ключи. Чужие вещи и чужие проблемы мне сегодня уже хватило."),
+    _label("day1_after_keys"),
+    _scene("ext_square_night_2", _ASSETS + "bg/ext_square_night.jpg"),
+    _narr("Посидев немного на ночной площади, собираюсь идти в домик вожатой. И тут замечаю Лену с книгой — роман «Унесённые ветром»."),
+    {"type": "route", "id": "day1_book"},
+    _label("day1_book_praise"),
+    _dlg("Семён", "Хорошая книга. Классика."),
+    _narr("Лена смущается, отвечает что-то короткое, и разговор всё равно не клеится. Но она хотя бы улыбнулась."),
+    _jump("day1_sleep"),
+    _label("day1_book_silent"),
+    _narr("Прохожу мимо, ничего не сказав. Лена остаётся со своей книгой, а я — со своими вопросами."),
+    _label("day1_sleep"),
+    _scene("ext_house_of_mt_night", _ASSETS + "bg/ext_house_of_mt_night.jpg"),
+    _narr("Возвращаюсь в домик вожатой поздно. Ольга Дмитриевна отмечает мой поздний визит и сообщает новость: жить я буду здесь, с ней."),
+    _scene("int_house_of_mt_night", _ASSETS + "bg/int_house_of_mt_night.jpg"),
+    _dlg("Семён", "Жить с тобой? А ты сама не против?"),
+    _narr("Зря я сказал «ты». Вожатая устраивает скандал: пионеры должны уважать старших и обращаться на «вы»."),
+    _narr("Мы с ней почти одного возраста, но здесь я — пионер, а она — вожатая. Принимаю условия и ложусь спать."),
+    _scene("int_bus_people_night", _ASSETS + "bg/int_bus_people_night.jpg"),
+    _narr("Во сне снова автобус 410. Потом — Ульяна в столовой, Славя на пристани, Лена на площади и Алиса на тропинке между домиками."),
+    _scene("d1_uv", _ASSETS + "cg/d1_uv.jpg"),
+    _narr("Лица и места первого дня кружатся, будто лагерь уже успел стать частью моей жизни. Или я — частью его."),
+    _scene("d1_uv_2", _ASSETS + "cg/d1_uv_2.jpg"),
+    _narr("<i>Так заканчивается первый день. Завтра начнётся второй.</i>"),
+    _scene("day1_end_gif", _WAKE_GIF),
+    {"type": "chapter_end", "title": "День первый — конец"},
+]
+
+
 _UI = {
     "menu": "<b>Пролог</b>",
     "disclaimer": (
@@ -101,11 +330,11 @@ _UI = {
 
 class EverlastingSummer(ModuleBase):
     name = "EverlastingSummer"
-    version = "1.0.3"
+    version = "1.2.0"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
-        "ru": "Бесконечное лето: пролог визуальной новеллы с сохранениями",
-        "en": "Everlasting Summer: visual novel prologue with save slots",
+        "ru": "Бесконечное лето: пролог и день первый визуальной новеллы с сохранениями",
+        "en": "Everlasting Summer: visual novel prologue and day one with save slots",
     }
 
     config = ModuleConfig(
@@ -117,8 +346,8 @@ class EverlastingSummer(ModuleBase):
     )
 
     strings = {
-        "ru": {"cmd_bl": "Запустить ваше бесконечное лето, нууу точнее пока что его пролог"},
-        "en": {"cmd_bl": "Start your Everlasting Summer, well, its prologue for now"},
+        "ru": {"cmd_bl": "Запустить ваше бесконечное лето, пролог и первый день в лагере"},
+        "en": {"cmd_bl": "Start your Everlasting Summer, the prologue and the first day at camp"},
     }
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -401,10 +630,12 @@ class EverlastingSummer(ModuleBase):
         prologue_nodes = dialogs.get("prologue") if isinstance(dialogs, dict) else None
         if not isinstance(prologue_nodes, list):
             return False
-        self.dialogs_data = {"prologue": prologue_nodes}
+        all_nodes = list(prologue_nodes) + copy.deepcopy(DAY1_NODES)
+        self.dialogs_data = {"prologue": all_nodes}
         self.routes_data = routes if isinstance(routes, dict) else {}
+        self.routes_data.update(copy.deepcopy(DAY1_ROUTES))
         self.label_index = {}
-        for node_index, node in enumerate(prologue_nodes):
+        for node_index, node in enumerate(all_nodes):
             if isinstance(node, dict) and node.get("type") == "label":
                 self.label_index[node.get("name")] = ("prologue", node_index)
         return True
@@ -548,6 +779,17 @@ class EverlastingSummer(ModuleBase):
             node = chapter_nodes[node_index]
             node_type = node.get("type") if isinstance(node, dict) else None
 
+            if node_type == "chapter_end":
+                state_data["mode"] = "ended"
+                state_data["ending"] = node.get("title", "chapter_end")
+                state_data["pending"] = None
+                await self.state_set(state_data)
+                await self.ui(
+                    call,
+                    _UI["end"].format(html.escape(str(node.get("title", "")))),
+                    self.menu_kb(), self.scene_photo(state_data), is_call=True)
+                return
+
             if node_type == "label" and node.get("kind") != "opening":
                 if self.is_ending_label(node.get("name")):
                     state_data["mode"] = "ended"
@@ -673,7 +915,7 @@ class EverlastingSummer(ModuleBase):
         state = self.state_get()
         pending = state.get("pending") or {}
         if pending.get("type") == "opening":
-            await self._cb_menu(call)
+            await self._cb_opening_done(call)
             return
         if pending.get("type") in ("dialogue", "narration"):
             if pending.get("part", 1) < len(pending.get("parts", [])):
@@ -691,11 +933,16 @@ class EverlastingSummer(ModuleBase):
         await self.go(call, state)
 
     async def _cb_opening_done(self, call):
+        # После опенинга сюжет продолжается: день первый (автобус, лагерь).
+        if not await self.load_data():
+            await self._answer_call(
+                call, "Не удалось загрузить сценарий", alert=True)
+            return
         state = self.state_get()
         state["pending"] = None
-        state["mode"] = "menu"
+        state["mode"] = "play"
         await self.state_set(state)
-        await self._cb_menu(call)
+        await self.go(call, state)
 
     async def _cb_pick_option(self, call, route_id: str, option_index: int):
         if not await self.load_data():
@@ -708,6 +955,15 @@ class EverlastingSummer(ModuleBase):
         if option_index < 0 or option_index >= len(items):
             return
         _, option_data = items[option_index]
+        effects = (option_data or {}).get("effects") or {}
+        if isinstance(effects, dict) and effects:
+            vars_data = dict(state.get("vars") or {})
+            for key, delta in effects.items():
+                try:
+                    vars_data[key] = vars_data.get(key, 0) + delta
+                except TypeError:
+                    vars_data[key] = delta
+            state["vars"] = vars_data
         jump_label = (option_data or {}).get("jump")
         if jump_label and jump_label in self.label_index:
             state["chapter"], state["idx"] = self.label_index[jump_label]
@@ -801,10 +1057,10 @@ class EverlastingSummer(ModuleBase):
 
     # ---------- commands ----------
     @command("bl",
-             doc_ru="Запустить ваше бесконечное лето, нууу точнее пока что его пролог",
-             doc_en="Start your Everlasting Summer, well, its prologue for now")
+             doc_ru="Запустить ваше бесконечное лето, пролог и первый день в лагере",
+             doc_en="Start your Everlasting Summer, the prologue and the first day at camp")
     async def cmd_bl(self, message):
-        """Start your Everlasting Summer, well, its prologue for now"""
+        """Start your Everlasting Summer, the prologue and the first day at camp"""
         message = self._msg(message)
         if not await self.load_data():
             await self._answer(message, _UI["bad"])
