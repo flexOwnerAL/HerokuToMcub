@@ -3,27 +3,8 @@
 
 # name: Compliments
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 4.0.5
-# description: Инлайн-комплименты с распределением по полу (нативный порт под MCUB)
-"""
-Compliments — нативный MCUB-fork порт модуля @Scp079Modules.
-
-Инлайн-комплимент: сообщение с кнопкой 🥺, нажать может только та,
-кому адресовано (или все, если all); дальше анимация строк по одной
-или накоплением, кнопка пропуска ⏩ и финальная строка. Свой список
-комплиментов правится командой cmp и хранится в db модуля.
-Как в оригинале: обычная inline-форма (subinline.form) и обычные
-inline-кнопки (Button.inline). Никакого rich — в оригинале его нет.
-Премиум-эмодзи в сообщениях модуля — href-форма; в подписях кнопок
-премиум-эмодзи нет, как в оригинале.
-
-Команды (префикс свой, динамический):
-  ilike [all | @username | id | реплай] — отправить комплимент
-  cmp [set|add|del|list|export|reset]   — управление списком
-
-Установка: отправить файл в Telegram и ответить на него ?iload
-(префикс свой, динамический).
-"""
+# version: 4.0.6
+# description: Инлайн-комплименты с распределением по полу (нативный порт под MCUB) #slop
 
 from __future__ import annotations
 
@@ -44,7 +25,7 @@ from core.lib.loader.module_config import Choice, ConfigValue, ModuleConfig, Str
 
 logger = logging.getLogger(__name__)
 
-# Премиум-эмодзи Material Expressive, реальные ID (пул как в firstcomment).
+
 _EMOJI_IDS = {
     "send": ("5350454607048913749", "➡️"),
     "check": ("5118861066981344121", "✅"),
@@ -60,7 +41,7 @@ _EMOJI_IDS = {
     "link": ("5352830479877843657", "🌐"),
     "green": ("5280654855843646320", "🟢"),
 }
-# href-форма для обычных сообщений модуля.
+
 EMOJI = {
     key: f'<a href="tg://emoji?id={emoji_id}">{char}</a>'
     for key, (emoji_id, char) in _EMOJI_IDS.items()
@@ -211,14 +192,13 @@ _MALE_NAMES = {
 _UNISEX_NAMES = {"саша","женя","валя","слава","шура","юра","лёша","леша","дима","миша","костя","гоша","сева","паша","вова","коля","петя","вася","гриша","стёпа","степа","толя","лёня","леня","витя","боря","игря"}
 
 
-
 class Compliments(ModuleBase):
     name = "Compliments"
-    version = "4.0.5"
+    version = "4.0.6"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
-        "ru": "Инлайн-комплименты для девушек и мальчиков",
-        "en": "Inline compliments for girls and boys",
+        "ru": "Инлайн-комплименты для девушек и мальчиков #slop",
+        "en": "Inline compliments for girls and boys #slop",
     }
 
     config = ModuleConfig(
@@ -269,6 +249,17 @@ class Compliments(ModuleBase):
         "en": {'cfg_mode': 'Animation mode: append (stack lines) or replace (one by one, then all)', 'cfg_delay': 'Delay between frames in seconds (recommended 1.0–1.5)', 'cfg_shuffle': 'Shuffle compliments order on each run', 'cfg_max_items': 'Max lines per animation (0 = all lines)', 'cfg_allow_skip': 'Show a skip button (⏩) during animation', 'cfg_final': 'Final line at the end of the animation', 'user_not_found': '<a href="tg://emoji?id=5352826511328061481">✖️</a> Could not find the specified user.', 'not_for_you': 'This button is not for you 👀', 'no_close_perm': 'Only the sender or recipient can close this.', 'already_running': 'Animation is already running ⏳', 'skipped': 'Skipped to the end ⏩', 'prompt_all': 'Я должен кое-что сказать...', 'prompt_user': '<a href="tg://user?id={uid}">{name}</a>, я должен кое-что сказать...', 'list_updated': '<a href="tg://emoji?id=5118861066981344121">✅</a> Custom list updated ({count} lines).', 'list_added': '<a href="tg://emoji?id=5118861066981344121">✅</a> Added {added} line(s). Total in custom list: {total}.', 'list_deleted': '🗑️ Removed line #{index}: <code>{line}</code>', 'list_reset': '<a href="tg://emoji?id=5348038425951904524">🎚️</a> Custom list cleared. Switched back to default ({count} lines).', 'list_empty': '<a href="tg://emoji?id=5352826511328061481">✖️</a> No valid lines found.', 'list_no_custom': '<a href="tg://emoji?id=5352775628850505976">💫</a> Custom list is empty. Use <code>{prefix}cmp set</code> (reply to text/.txt) or <code>{prefix}cmp add &lt;text&gt;</code>.', 'invalid_index': '<a href="tg://emoji?id=5352826511328061481">✖️</a> Invalid line number. Valid range: 1–{total}.', 'not_txt': '<a href="tg://emoji?id=5352826511328061481">✖️</a> Only <code>.txt</code> files are supported.', 'source_custom': 'custom', 'source_default': 'default', 'cmp_panel': '<a href="tg://emoji?id=5352775628850505976">💫</a> <b>Compliments — List Manager</b>\n\n• Active list: <code>{source}</code> (<b>{count}</b> lines)\n• Mode: <code>{mode}</code> | Delay: <code>{delay}s</code>\n\n<b>Commands:</b>\n• <code>{prefix}cmp set</code> — reply to text or .txt\n• <code>{prefix}cmp add &lt;text&gt;</code> — add line(s)\n• <code>{prefix}cmp del &lt;num&gt;</code> — delete line by number\n• <code>{prefix}cmp list</code> — show numbered list\n• <code>{prefix}cmp export</code> — export active list to .txt\n• <code>{prefix}cmp reset</code> — restore default list', 'export_caption': '<a href="tg://emoji?id=5352957447701047124">📝</a> Active compliments list (<code>{source}</code>, {count} lines)', 'list_header': '<a href="tg://emoji?id=5352957447701047124">📝</a> <b>Compliments ({source}, {count}):</b>\n\n', 'btn_export': '📝 Export .txt', 'btn_reset': '🎚️ Reset to default', 'btn_close': '🚫 Close', 'owner_only': 'Only the bot owner can use this.', 'cmd_ilike': '[all | @username | id | reply] — send inline compliment', 'cmd_cmp': '[set|add|del|list|export|reset] — manage compliments list'},
     }
 
+    @staticmethod
+    def _username_of(entity) -> str:
+        username = getattr(entity, "username", "") or ""
+        if username:
+            return username
+        for item in getattr(entity, "usernames", None) or []:
+            value = getattr(item, "username", "") or ""
+            if value and getattr(item, "active", True):
+                return value
+        return ""
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._owner_id: Optional[int] = None
@@ -291,7 +282,7 @@ class Compliments(ModuleBase):
             self._save_task.cancel()
         await super().on_unload()
 
-    # --- Data helpers ---
+
     def _get_custom_list(self) -> List[str]:
         return list(self._custom_list)
 
@@ -318,7 +309,6 @@ class Compliments(ModuleBase):
 
     @staticmethod
     def _detect_gender(name: str = "", username: str = "") -> str:
-        """female / male / neutral по имени; неуверенно — neutral."""
         first = re.split(r"[^A-Za-zА-Яа-яЁё]+", (name or "").strip().lower())[0] if name else ""
         if first in _FEMALE_NAMES:
             return "female"
@@ -326,7 +316,7 @@ class Compliments(ModuleBase):
             return "male"
         if first in _UNISEX_NAMES or not first:
             return "neutral"
-        # Русские имена: женские чаще на -а/-я/-ия, мужские на согласный/-й/-ий.
+
         if first.endswith(("ия", "ья")) and first not in ("илья",):
             return "female"
         if first.endswith(("а", "я")) and first not in (
@@ -349,9 +339,8 @@ class Compliments(ModuleBase):
             return cfg
         return self._detect_gender(name, username)
 
-    # ---------- MCUB adapter ----------
+
     def _p(self) -> str:
-        """Динамический префикс MCUB, в текстах не хардкодим."""
         try:
             return self.get_prefix() or "?"
         except Exception:
@@ -487,14 +476,9 @@ class Compliments(ModuleBase):
         except Exception:
             pass
 
-    # ----- обычная inline-форма, как в оригинале (без rich) -----
+
     @staticmethod
     def _button_style(label, callback, style=None):
-        """Style обычной inline-кнопки: primary/success/danger.
-
-        link у обычных inline-кнопок нет (он только у rich), поэтому
-        для навигационных кнопок style не задаётся.
-        """
         if style in ("primary", "success", "danger"):
             return style
         text = str(label or "").lower()
@@ -522,9 +506,8 @@ class Compliments(ModuleBase):
     def _inline_button(self, btn):
         label = _HREF_EMOJI_RE.sub(
             lambda m: m.group(2), str(btn.get("text", ""))).strip() or " "
-        # allow_user="all": кнопку комплимента нажимает адресат, а не
-        # владелец; без этого MCUB режет нажатия чужих (и панель).
-        # Доступ проверяют сами callback-и по id нажавшего.
+
+
         kwargs = {"args": tuple(btn.get("args") or ()), "ttl": 86400,
                   "allow_user": "all"}
         style = self._button_style(label, btn.get("callback"),
@@ -549,7 +532,6 @@ class Compliments(ModuleBase):
 
     async def _send_form(self, event, text: str, rows=None,
                          ttl: int = 3600) -> bool:
-        """Обычная inline-форма с кнопками в чат команды."""
         chat_id = getattr(event, "chat_id", None) or getattr(
             self._msg(event), "chat_id", None)
         form = getattr(self.subinline, "form", None)
@@ -570,7 +552,6 @@ class Compliments(ModuleBase):
         return False
 
     async def _edit_call(self, call, text: str, rows=None) -> bool:
-        """Правка обычной inline-формы: текст + кнопки."""
         buttons = self._buttons(rows)
         targets = [call]
         try:
@@ -604,7 +585,6 @@ class Compliments(ModuleBase):
 
     @classmethod
     def _caller_id_of(cls, call) -> int:
-        """Id нажавшего из любого вида MCUB/Telethon callback-объекта."""
         seen = set()
         stack = [call]
         while stack:
@@ -632,7 +612,7 @@ class Compliments(ModuleBase):
                         return val
                     stack.append(val)
             val = getattr(obj, "id", None)
-            # id берём только у user-объектов, не у call/message.
+
             if isinstance(val, int) and val and (
                     hasattr(obj, "username") or hasattr(obj, "first_name")
                     or hasattr(obj, "user_id")):
@@ -662,7 +642,6 @@ class Compliments(ModuleBase):
 
     @staticmethod
     def _fit_block(header: str, lines: List[str], final_line: str = "") -> str:
-        """Assemble escaped HTML text without exceeding Telegram message limits."""
         parts = [html.escape(header)]
         current_len = len(parts[0])
         reserve = len(html.escape(final_line)) + 32 if final_line else 32
@@ -692,14 +671,12 @@ class Compliments(ModuleBase):
             return False
 
     async def _sleep_or_skip(self, delay: float, skip_event: asyncio.Event) -> bool:
-        """Sleep for `delay` seconds or return True immediately if skipped."""
         try:
             await asyncio.wait_for(skip_event.wait(), timeout=delay)
             return True
         except asyncio.TimeoutError:
             return False
 
-    # --- Animation engine ---
 
     async def _play_animation(
         self,
@@ -784,7 +761,6 @@ class Compliments(ModuleBase):
         final_body = self._fit_block(header, items, final_line)
         await self._safe_edit(call, f"<b><i>{final_body}</i></b>", reply_markup=None)
 
-    # --- Inline callbacks ---
 
     async def _on_open(
         self,
@@ -900,13 +876,11 @@ class Compliments(ModuleBase):
             ttl=3600,
         )
 
-    # --- Commands ---
 
     @command("ilike",
              doc_ru="[all | @username | id | реплай] — отправить инлайн-комплимент",
              doc_en="[all | @username | id | reply] — send inline compliment")
     async def cmd_ilike(self, message):
-        """[all | @username | id | reply] — send inline compliment"""
         message = self._msg(message)
         args = self._args_raw(message).strip()
         reply = await message.get_reply_message()
@@ -917,7 +891,7 @@ class Compliments(ModuleBase):
         username = ""
         raw_name = ""
         forced_gender = ""
-        # ilike boy|girl|neutral [цель], ilike boys|girls|all
+
         words = args.split()
         gender_words = {
             "boy": "male", "male": "male", "man": "male",
@@ -948,7 +922,7 @@ class Compliments(ModuleBase):
                 target_id = entity.id
                 raw_name = (getattr(entity, "first_name", None)
                             or getattr(entity, "title", None) or "ты")
-                username = getattr(entity, "username", "") or ""
+                username = self._username_of(entity)
                 name = html.escape(raw_name)
             except Exception:
                 await self._answer(message, self._s("user_not_found"))
@@ -962,22 +936,26 @@ class Compliments(ModuleBase):
             else:
                 target_id = sender.id
                 raw_name = getattr(sender, "first_name", None) or "ты"
-                username = getattr(sender, "username", "") or ""
+                username = self._username_of(sender)
                 name = html.escape(raw_name)
         elif message.is_private:
             chat = await message.get_chat()
             target_id = chat.id
             raw_name = getattr(chat, "first_name", None) or "ты"
-            username = getattr(chat, "username", "") or ""
+            username = self._username_of(chat)
             name = html.escape(raw_name)
         else:
             is_all = True
 
-        text = (
-            self._s("prompt_all")
-            if is_all
-            else self._s("prompt_user").format(uid=target_id, name=name)
-        )
+        if is_all:
+            text = self._s("prompt_all")
+        elif username:
+            text = (
+                f'<a href="tg://user?id={target_id}">{name}</a> '
+                f"(@{html.escape(username)}), я должен кое-что сказать..."
+            )
+        else:
+            text = self._s("prompt_user").format(uid=target_id, name=name)
         gender = self._resolve_gender(
             forced_gender, "" if is_all else raw_name, username)
         if is_all and not forced_gender and self._cfg("gender", "auto") == "auto":
@@ -1000,7 +978,6 @@ class Compliments(ModuleBase):
              doc_ru="[set|add|del|list|export|reset] — управление списком комплиментов",
              doc_en="[set|add|del|list|export|reset] — manage compliments list")
     async def cmd_cmp(self, message):
-        """[set|add|del|list|export|reset] — manage compliments list"""
         message = self._msg(message)
         raw = self._args_raw(message).strip()
         parts = raw.split(maxsplit=1)
