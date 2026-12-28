@@ -4,8 +4,8 @@
 
 # name: EverlastingSummer
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.7.0
-# description: Бесконечное лето: пролог, день первый и день второй визуальной новеллы с сохранениями (нативный порт под MCUB)
+# version: 1.8.0
+# description: Бесконечное лето: пролог, все дни и концовки визуальной новеллы с сохранениями (нативный порт под MCUB)
 """
 EverlastingSummer — нативный MCUB-fork порт модуля @H_SunMods.
 
@@ -25,11 +25,13 @@ EverlastingSummer — нативный MCUB-fork порт модуля @H_SunMod
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import copy
 import html
 import json
 import logging
+import os
 import re
 from typing import Any, Dict, List, Optional
 from urllib.request import Request, urlopen
@@ -2458,9 +2460,573 @@ _UI = {
 }
 
 
+# ---------- Локальный Ren'Py-скрипт (day1.rpy / day2.rpy) ----------
+# Модуль ничего не скачивает: если пользователь сам положил скрипты
+# игры в локальную папку на телефоне, они парсятся здесь и играются
+# вместо встроенного пересказа. Нет файлов — встроенный пересказ.
+LOCAL_SCRIPT_DIR = "/sdcard/EverlastingSummer"
+_CHAR_NAMES = {
+    "me": "Семён", "th": "Мысли", "sl": "Славя", "dv": "Алиса",
+    "us": "Ульяна", "un": "Лена", "mt": "Ольга Дмитриевна",
+    "el": "Электроник", "mi": "Мику", "mz": "Женя", "cs": "Виола",
+    "sh": "Шурик", "uv": "Юля", "pi": "Пионер", "narrator": "",
+    "voice": "Голос", "all": "Все", "kids": "Пионеры",
+}
+_POS_X = {"farleft": 0.15, "left": 0.28, "cleft": 0.38, "center": 0.5,
+          "cright": 0.62, "right": 0.72, "farright": 0.85,
+          "fleft": 0.2, "fright": 0.8}
+_CLOTHES = {"pioneer", "pioneer2", "swim", "dress", "casual", "sport",
+            "uniform", "shirt", "tshirt", "jacket", "coat", "naked",
+            "underwear", "pajama", "nightdress", "apron", "hat"}
+
+
+def _eval_expr(expr, vars_data):
+    """Безопасное вычисление условия из скрипта по переменным игры."""
+    try:
+        tree = ast.parse(str(expr), mode="eval")
+    except SyntaxError:
+        return False
+
+    def ev(node):
+        if isinstance(node, ast.Constant):
+            return node.value
+        if isinstance(node, ast.Name):
+            if node.id in ("True", "False", "None"):
+                return {"True": True, "False": False, "None": None}[node.id]
+            return vars_data.get(node.id, 0)
+        if isinstance(node, ast.Attribute):
+            return vars_data.get(node.attr, 0)
+        if isinstance(node, ast.BoolOp):
+            vals = [ev(v) for v in node.values]
+            return all(vals) if isinstance(node.op, ast.And) else any(vals)
+        if isinstance(node, ast.UnaryOp):
+            val = ev(node.operand)
+            if isinstance(node.op, ast.Not):
+                return not val
+            if isinstance(node.op, ast.USub):
+                return -val
+            return val
+        if isinstance(node, ast.BinOp):
+            left, right = ev(node.left), ev(node.right)
+            ops = {ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b,
+                   ast.Mult: lambda a, b: a * b,
+                   ast.Div: lambda a, b: a / b if b else 0,
+                   ast.FloorDiv: lambda a, b: a // b if b else 0,
+                   ast.Mod: lambda a, b: a % b if b else 0}
+            fn = ops.get(type(node.op))
+            return fn(left, right) if fn else 0
+        if isinstance(node, ast.Compare):
+            left = ev(node.left)
+            for op, comp in zip(node.ops, node.comparators):
+                right = ev(comp)
+                ok = {ast.Eq: left == right, ast.NotEq: left != right,
+                      ast.Lt: left < right, ast.LtE: left <= right,
+                      ast.Gt: left > right, ast.GtE: left >= right,
+                      ast.In: left in right if hasattr(right, "__contains__") else False,
+                      ast.NotIn: left not in right if hasattr(right, "__contains__") else True,
+                      ast.Is: left is right, ast.IsNot: left is not right,
+                      }.get(type(op), False)
+                if not ok:
+                    return False
+                left = right
+            return True
+        if isinstance(node, ast.IfExp):
+            return ev(node.body) if ev(node.test) else ev(node.orelse)
+        if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+            return [ev(e) for e in node.elts]
+        if isinstance(node, ast.Subscript):
+            try:
+                return ev(node.value)[ev(node.slice)]
+            except Exception:
+                return 0
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name) and node.func.id == "len":
+                try:
+                    return len(ev(node.args[0]))
+                except Exception:
+                    return 0
+            return 0
+        return 0
+
+    try:
+        return ev(tree.body)
+    except Exception:
+        return False
+
+
+def _exec_assign(expr, vars_data):
+    """$ lp_sl += 1 / $ d1_keys = True и т.п. из скрипта."""
+    try:
+        tree = ast.parse(str(expr), mode="exec")
+    except SyntaxError:
+        return
+    for stmt in tree.body:
+        try:
+            if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1:
+                target = stmt.targets[0]
+                name = target.id if isinstance(target, ast.Name) else \
+                    target.attr if isinstance(target, ast.Attribute) else None
+                if name:
+                    vars_data[name] = _eval_expr(
+                        ast.unparse(stmt.value), vars_data)
+            elif isinstance(stmt, ast.AugAssign):
+                target = stmt.target
+                name = target.id if isinstance(target, ast.Name) else \
+                    target.attr if isinstance(target, ast.Attribute) else None
+                if name:
+                    cur = vars_data.get(name, 0)
+                    delta = _eval_expr(ast.unparse(stmt.value), vars_data)
+                    if isinstance(stmt.op, ast.Add):
+                        vars_data[name] = cur + delta
+                    elif isinstance(stmt.op, ast.Sub):
+                        vars_data[name] = cur - delta
+                    elif isinstance(stmt.op, ast.Mult):
+                        vars_data[name] = cur * delta
+        except Exception:
+            continue
+
+
+def _clean_renpy_text(text):
+    text = str(text)
+    text = re.sub(r"\{w(?:=[^}]*)?\}", "{w}", text)
+    text = re.sub(r"\{p(?:=[^}]*)?\}", "{w}", text)
+    text = text.replace("{i}", "<i>").replace("{/i}", "</i>")
+    text = text.replace("{b}", "<b>").replace("{/b}", "</b>")
+    text = re.sub(r"\{/?(?:color|size|font|alpha|outlinecolor|k|alpha2)"
+                  r"(?:=[^}]*)?\}", "", text)
+    text = re.sub(r"\{(?:fast|nw|clear|done|noalt|alt|image|emoji)"
+                  r"(?:=[^}]*)?\}", "", text)
+    text = text.replace("[[", "\x00").replace("{{", "\x01")
+    text = text.replace("\x00", "[").replace("\x01", "{")
+    return text.strip()
+
+
+def _asset_url(name):
+    if name == "black":
+        return _ASSETS + "bg/int_bus_black.jpg"
+    if name.startswith("anim"):
+        return _ASSETS + f"anim/{name}.jpg"
+    if name.startswith(("ext_", "int_")):
+        return _ASSETS + f"bg/{name}.jpg"
+    return _ASSETS + f"cg/{name}.jpg"
+
+
+def _local_sprite(code, emotion, clothes, x=0.5, far=False):
+    if code in _POSE and emotion in _POSE[code]:
+        return _spr(code, emotion, clothes, x, far)
+    pose = _POSE.get(code, {}).get(emotion, 1)
+    size = "far" if far else "normal"
+    base = _ASSETS + f"sprites/{size}/{code}/{code}_{pose}_"
+    return {"layers": [base + "body.png", base + clothes + ".png",
+                       base + emotion + ".png"], "x": x}
+
+
+def _strip_comment(line):
+    quote = None
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if quote:
+            if ch == "\\":
+                i += 1
+            elif ch == quote:
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+        elif ch == "#":
+            return line[:i]
+        i += 1
+    return line
+
+
+def _quoted(text, start=0):
+    """Первый строковый литерал в тексте: (значение, конец) или None."""
+    i = start
+    while i < len(text) and text[i] not in "\"'":
+        i += 1
+    if i >= len(text):
+        return None
+    quote = text[i]
+    if text.startswith(quote * 3, i):
+        end = text.find(quote * 3, i + 3)
+        if end < 0:
+            return None
+        raw = text[i:end + 3]
+    else:
+        j = i + 1
+        while j < len(text):
+            if text[j] == "\\":
+                j += 1
+            elif text[j] == quote:
+                break
+            j += 1
+        if j >= len(text):
+            return None
+        raw = text[i:j + 1]
+        end = j
+    try:
+        value = ast.literal_eval(raw)
+    except Exception:
+        value = raw.strip("\"'")
+    return str(value), end + 1, i
+
+
+class _RenpyParser:
+    """Парсер Ren'Py-сценария в узлы движка модуля.
+
+    Сцены/фоны, спрайты show/hide (спрайт появляется только в точке
+    show из скрипта), диалоги, menu-выборы, if/elif/else, while,
+    jump/call/return, $ присваивания. Музыка/звук пропускаются.
+    """
+
+    def __init__(self):
+        self.routes = {}
+        self.names = dict(_CHAR_NAMES)
+        self.uid = 0
+        self.lines = []
+        self.pos = 0
+        self.bg_name = None
+        self.bg_url = None
+        self.prev_bg = None
+        self.sprites = {}
+        self.end_label = "local_end"
+        self.last_speaker = ""
+        self.cg_names = []
+
+    def _uid(self, prefix):
+        self.uid += 1
+        return f"local_{prefix}_{self.uid}"
+
+    def parse(self, text, end_label):
+        self.end_label = end_label
+        self.lines = []
+        for raw in str(text).replace("\t", "    ").splitlines():
+            line = _strip_comment(raw).rstrip()
+            if not line.strip():
+                continue
+            indent = len(line) - len(line.lstrip(" "))
+            self.lines.append((indent, line.strip()))
+        self.pos = 0
+        self.bg_name = self.bg_url = self.prev_bg = None
+        self.sprites = {}
+        return self._block(-1)
+
+    # --- блочная структура по отступам ---
+    def _peek(self):
+        return self.lines[self.pos] if self.pos < len(self.lines) else None
+
+    def _block(self, parent_indent):
+        nodes = []
+        first = self._peek()
+        if first is None or first[0] <= parent_indent:
+            return nodes
+        indent = first[0]
+        while True:
+            cur = self._peek()
+            if cur is None or cur[0] < indent:
+                break
+            if cur[0] > indent:  # осиротевший отступ — пропустить строку
+                self.pos += 1
+                continue
+            text = cur[1]
+            if re.match(r"^(elif\b|else\s*:)", text):
+                break
+            self.pos += 1
+            nodes.extend(self._statement(text, indent))
+        return nodes
+
+    def _child_block(self, indent):
+        cur = self._peek()
+        if cur is None or cur[0] <= indent:
+            return []
+        return self._block(indent)
+
+    def _skip_block(self, indent):
+        cur = self._peek()
+        if cur is None or cur[0] <= indent:
+            return
+        child = cur[0]
+        while True:
+            cur = self._peek()
+            if cur is None or cur[0] < child:
+                return
+            self.pos += 1
+
+    # --- отдельные операторы ---
+    def _statement(self, text, indent):
+        m = re.match(r"^label\s+([\w.]+)\s*(?:\(.*\))?\s*:$", text)
+        if m:
+            return [_label(m.group(1))] + self._child_block(indent)
+        if re.match(r"^(init\b.*|python\s*:|transform\b.*|screen\b.*|"
+                    r"style\b.*|image\b.*|layeredimage\b.*|"
+                    r"define\b.*|default\b.*|translate\b.*|"
+                    r"rpy\b.*|testcase\b.*):?$", text) and text.endswith(":"):
+            self._skip_block(indent)
+            return []
+        m = re.match(r"^define\s+(\w+)\s*=\s*Character\(\s*(.+)\)$", text)
+        if m:
+            q = _quoted(m.group(2))
+            if q:
+                self.names[m.group(1)] = q[0]
+            return []
+        if re.match(r"^(define|default|image|transform)\b", text):
+            return []
+        if text == "menu:" or re.match(r"^menu\s+[\w.]+\s*:$", text):
+            return self._menu(indent)
+        m = re.match(r"^if\s+(.+):$", text)
+        if m:
+            return self._if_chain(m.group(1), indent)
+        m = re.match(r"^while\s+(.+):$", text)
+        if m:
+            start, after = self._uid("while"), self._uid("while_end")
+            body = self._child_block(indent)
+            return ([_label(start),
+                     {"type": "cond_jump", "expr": f"not ({m.group(1)})",
+                      "label": after}] + body +
+                    [_jump(start), _label(after)])
+        if re.match(r"^for\b.*:$", text):
+            self._skip_block(indent)
+            return []
+        m = re.match(r"^jump\s+([\w.]+)", text)
+        if m:
+            return [_jump(m.group(1))]
+        m = re.match(r"^call\s+([\w.]+)", text)
+        if m:
+            if m.group(1) in ("screen", "expression"):
+                self._skip_block(indent)
+                return []
+            return [{"type": "call", "label": m.group(1)}]
+        if text == "return" or text.startswith("return "):
+            return [{"type": "return", "end": self.end_label}]
+        if text.startswith("$"):
+            code = text[1:].strip()
+            pm = re.search(r"renpy\.pause\(\s*([\d.]+)", code)
+            if pm:
+                return [{"type": "pause", "duration": float(pm.group(1))}]
+            if re.match(r"^[\w.]+\s*(\+|-|\*|/)?=[^=]", code):
+                return [{"type": "set_var", "expr": code}]
+            return []
+        m = re.match(r"^pause(?:\s+([\d.]+))?\s*$", text)
+        if m:
+            return [{"type": "pause",
+                     "duration": float(m.group(1) or 1.0)}]
+        if text.startswith("scene") and (len(text) == 5 or text[5] == " "):
+            return self._scene(text)
+        if text.startswith("show "):
+            return self._show(text)
+        if text.startswith("hide "):
+            return self._hide(text)
+        if re.match(r"^(play|stop|queue|voice|window|with|camera|"
+                    r"at\s|onlayer|zorder|behind|nvl|pass$)", text):
+            if text.endswith(":"):
+                self._skip_block(indent)
+            return []
+        # диалог: [кто [атрибуты]] "текст"
+        q = _quoted(text)
+        if q:
+            value, _end, qstart = q
+            head = text[:qstart]
+            tokens = [t for t in re.split(r"\s+", head.strip().strip("\"'"))
+                      if t and re.match(r"^[\w.]+$", t)]
+            speaker = tokens[0] if tokens else ""
+            if speaker == "extend":
+                speaker = self.last_speaker
+            clean = _clean_renpy_text(value)
+            if not clean:
+                return []
+            if speaker and speaker != "narrator":
+                self.last_speaker = speaker
+                who = self.names.get(speaker, speaker)
+                if speaker == "th":
+                    return [_dlg("Мысли", f"<i>{clean}</i>")]
+                return [_dlg(who, clean)]
+            return [_narr(clean)]
+        if text.endswith(":"):
+            self._skip_block(indent)
+        return []
+
+    def _if_chain(self, first_cond, indent):
+        branches = [(first_cond, self._child_block(indent))]
+        while True:
+            cur = self._peek()
+            if cur is None or cur[0] != indent:
+                break
+            m = re.match(r"^elif\s+(.+):$", cur[1])
+            if m:
+                self.pos += 1
+                branches.append((m.group(1), self._child_block(indent)))
+                continue
+            if re.match(r"^else\s*:$", cur[1]):
+                self.pos += 1
+                branches.append((None, self._child_block(indent)))
+            break
+        after = self._uid("if_end")
+        nodes = []
+        for cond, body in branches:
+            if cond is None:
+                nodes.extend(body)
+                nodes.append(_jump(after))
+            else:
+                skip = self._uid("if_skip")
+                nodes.append({"type": "cond_jump",
+                              "expr": f"not ({cond})", "label": skip})
+                nodes.extend(body)
+                nodes.append(_jump(after))
+                nodes.append(_label(skip))
+        nodes.append(_label(after))
+        return nodes
+
+    def _menu(self, indent):
+        caption = None
+        options = []
+        cur = self._peek()
+        if cur is None or cur[0] <= indent:
+            return []
+        child = cur[0]
+        while True:
+            cur = self._peek()
+            if cur is None or cur[0] < child:
+                break
+            if cur[0] > child:
+                self.pos += 1
+                continue
+            text = cur[1]
+            self.pos += 1
+            if text.startswith("$"):
+                continue
+            q = _quoted(text)
+            if not q:
+                continue
+            value, end, _qs = q
+            rest = text[end:].strip()
+            if rest.startswith(":") or rest.startswith("if "):
+                cond = None
+                cm = re.match(r"^if\s+(.+):$", rest)
+                if cm:
+                    cond = cm.group(1)
+                body = self._child_block(child)
+                options.append((_clean_renpy_text(value), cond, body))
+            elif caption is None:
+                caption = _clean_renpy_text(value)
+        if not options:
+            return [_narr(caption)] if caption else []
+        route_id = self._uid("menu")
+        after = self._uid("menu_end")
+        route_options = {}
+        nodes = [{"type": "route", "id": route_id}, _jump(after)]
+        for title, cond, body in options:
+            opt_label = self._uid("opt")
+            opt = {"jump": opt_label, "effects": {}}
+            if cond:
+                opt["cond"] = cond
+            # одинаковые подписи не должны затирать друг друга
+            key = title
+            n = 2
+            while key in route_options:
+                key = f"{title} ({n})"
+                n += 1
+            route_options[key] = opt
+            nodes.append(_label(opt_label))
+            nodes.extend(body)
+            nodes.append(_jump(after))
+        nodes.append(_label(after))
+        self.routes[route_id] = {
+            "question": f"<b>{html.escape(caption)}</b>" if caption
+            else _UI["default_route_question"],
+            "options": route_options,
+        }
+        return nodes
+
+    # --- сцены и спрайты ---
+    def _emit_scene(self, name=None):
+        if not self.bg_url:
+            return []
+        sprites = list(self.sprites.values()) or None
+        return [_scene(name or self.bg_name or "scene", self.bg_url,
+                       copy.deepcopy(sprites))]
+
+    def _image_name(self, tokens):
+        toks = [t for t in tokens
+                if t not in ("with", "at", "behind", "zorder", "onlayer",
+                             "as")]
+        if not toks:
+            return None
+        if toks[0] in ("bg", "cg", "anim") and len(toks) > 1:
+            return toks[1]
+        return toks[0]
+
+    def _scene(self, text):
+        rest = text[5:].strip()
+        tokens = rest.split()
+        # отрезать with/at/...
+        cut = len(tokens)
+        for i, tok in enumerate(tokens):
+            if tok in ("with", "at", "behind", "zorder", "onlayer"):
+                cut = i
+                break
+        name = self._image_name(tokens[:cut])
+        self.sprites = {}
+        if not name:
+            self.bg_name = self.bg_url = None
+            return []
+        self.prev_bg = (self.bg_name, self.bg_url)
+        if not name.startswith(("ext_", "int_", "anim", "black")) \
+                and name not in self.cg_names:
+            self.cg_names.append(name)
+        self.bg_name = name
+        self.bg_url = _asset_url(name)
+        return self._emit_scene(name)
+
+    def _show(self, text):
+        tokens = text[5:].strip().split()
+        if not tokens:
+            return []
+        if tokens[0] in ("bg", "cg", "anim") or \
+                re.match(r"^(d\d_|anim|ext_|int_|epilogue)", tokens[0]) or "_" in tokens[0]:
+            return self._scene("scene " + " ".join(tokens))
+        code = tokens[0]
+        attrs = []
+        pos = "center"
+        i = 1
+        while i < len(tokens):
+            tok = tokens[i]
+            if tok == "at" and i + 1 < len(tokens):
+                pos = tokens[i + 1]
+                i += 2
+                continue
+            if tok in ("with", "behind", "zorder", "onlayer", "as"):
+                break
+            attrs.append(tok)
+            i += 1
+        far = "far" in attrs or pos.startswith("far")
+        attrs = [a for a in attrs if a != "far"]
+        clothes = next((a for a in attrs if a in _CLOTHES), None)
+        emotion = next((a for a in attrs if a not in _CLOTHES), "normal")
+        if clothes is None:
+            clothes = "pioneer"
+        x = _POS_X.get(pos, 0.5)
+        self.sprites[code] = _local_sprite(code, emotion, clothes, x, far)
+        return self._emit_scene()
+
+    def _hide(self, text):
+        tokens = text[5:].strip().split()
+        if not tokens:
+            return []
+        code = tokens[0]
+        if code in ("cg", "anim", "bg") or code == self.bg_name:
+            if self.prev_bg and self.prev_bg[1]:
+                self.bg_name, self.bg_url = self.prev_bg
+                return self._emit_scene()
+            return []
+        if code in self.sprites:
+            del self.sprites[code]
+            return self._emit_scene()
+        return []
+
+
 class EverlastingSummer(ModuleBase):
     name = "EverlastingSummer"
-    version = "1.7.0"
+    version = "1.8.0"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Бесконечное лето: пролог, день первый и день второй визуальной новеллы с сохранениями",
@@ -2468,6 +3034,14 @@ class EverlastingSummer(ModuleBase):
     }
 
     config = ModuleConfig(
+        ConfigValue(
+            "script_dir", LOCAL_SCRIPT_DIR,
+            description="Папка с локальными .rpy скриптами игры "
+                        "(prologue.rpy, day1.rpy … day7.rpy, endings.rpy, "
+                        "epilogue.rpy, epilogue_mi.rpy, epilogue_uv.rpy, "
+                        "zhenya.rpy). Также ищется в Download/scenario/",
+            validator=String(),
+        ),
         ConfigValue(
             "cut_speed", "3",
             description="Длительность катсцены в секундах, если в сценарии не указана своя",
@@ -2493,6 +3067,9 @@ class EverlastingSummer(ModuleBase):
         self._slots: Dict[str, Any] = {}
         self._settings: Dict[str, Any] = dict(DEFAULT_SETTINGS)
         self._gallery_seen: List[str] = []
+        self._local_found: List[str] = []
+        self._local_sig = None
+        self._gallery_extra: List[str] = []
 
     @staticmethod
     def _default_state() -> Dict[str, Any]:
@@ -2511,7 +3088,7 @@ class EverlastingSummer(ModuleBase):
         if isinstance(settings, dict):
             self._settings = {**DEFAULT_SETTINGS, **settings}
         seen = await self._db_get_json("gallery", [])
-        self._gallery_seen = [x for x in seen if x in GALLERY_NAMES] \
+        self._gallery_seen = [x for x in seen if isinstance(x, str)] \
             if isinstance(seen, list) else []
 
     # ---------- MCUB adapter ----------
@@ -2759,26 +3336,197 @@ class EverlastingSummer(ModuleBase):
                     await asyncio.sleep(1.5 * (i + 1))
         raise last_error
 
+    # ---------- локальные .rpy скрипты ----------
+    _LOCAL_FILES = [
+        ("prologue", ["prologue.rpy", "prolog.rpy"]),
+        ("day1", ["day1.rpy"]), ("day2", ["day2.rpy"]),
+        ("day3", ["day3.rpy"]), ("day4", ["day4.rpy"]),
+        ("day5", ["day5.rpy"]), ("day6", ["day6.rpy"]),
+        ("day7", ["day7.rpy"]),
+        ("endings", ["endings.rpy", "ending.rpy"]),
+        ("epilogue", ["epilogue.rpy"]),
+        ("epilogue_mi", ["epilogue_mi.rpy"]),
+        ("epilogue_uv", ["epilogue_uv.rpy"]),
+        ("zhenya", ["zhenya.rpy"]),
+    ]
+
+    def _script_dirs(self):
+        dirs = [self._cfg("script_dir", LOCAL_SCRIPT_DIR),
+                LOCAL_SCRIPT_DIR,
+                "/storage/emulated/0/EverlastingSummer",
+                "/sdcard/Download/scenario",
+                "/storage/emulated/0/Download/scenario",
+                os.path.expanduser("~/storage/downloads/scenario"),
+                os.path.expanduser("~/storage/shared/Download/scenario"),
+                os.path.expanduser("~/EverlastingSummer")]
+        out = []
+        for d in dirs:
+            if d and d not in out:
+                out.append(d)
+        return out
+
+    def _find_local_files(self):
+        found = {}
+        for key, names in self._LOCAL_FILES:
+            for base in self._script_dirs():
+                for sub in ("", "scenario", os.path.join("game", "scenario")):
+                    for name in names:
+                        p = os.path.join(base, sub, name) if sub else \
+                            os.path.join(base, name)
+                        try:
+                            if os.path.isfile(p) and os.path.getsize(p) > 0:
+                                found[key] = p
+                                break
+                        except OSError:
+                            continue
+                    if key in found:
+                        break
+                if key in found:
+                    break
+        return found
+
+    def _local_signature(self):
+        sig = []
+        for key, p in sorted(self._find_local_files().items()):
+            try:
+                st = os.stat(p)
+                sig.append((key, p, st.st_mtime_ns, st.st_size))
+            except OSError:
+                sig.append((key, p, 0, 0))
+        return tuple(sig)
+
+    def _load_local_scripts(self):
+        """Читает .rpy с телефона и парсит в узлы. Без сети."""
+        files = self._find_local_files()
+        if not files:
+            return {}, {}, [], []
+        parser = _RenpyParser()
+        order = [k for k, _ in self._LOCAL_FILES]
+        segments = {}
+        for key in order:
+            if key not in files:
+                continue
+            try:
+                with open(files[key], "r", encoding="utf-8-sig",
+                          errors="replace") as fh:
+                    text = fh.read(8 * 1024 * 1024)
+            except OSError as e:
+                logger.warning("%s: local script %s unreadable: %s",
+                               self.name, files[key], e)
+                continue
+            end_label = f"local_{key}_end"
+            try:
+                nodes = parser.parse(text, end_label)
+            except Exception as e:
+                logger.warning("%s: local script %s parse failed: %s",
+                               self.name, files[key], e)
+                continue
+            # следующий сегмент по цепочке: пролог -> день1 -> ... ->
+            # день7 -> концовки -> эпилоги -> Женя
+            idx = order.index(key)
+            nxt = None
+            for later in order[idx + 1:]:
+                if later in files:
+                    nxt = f"local_{later}_start"
+                    break
+                if later == "day1":
+                    nxt = "day1_start"
+                    break
+                if later == "day2":
+                    nxt = "day2_main1"
+                    break
+            wrapper = [_label(f"local_{key}_start")]
+            if key == "day1":
+                wrapper.append(_label("day1_start"))
+            if key == "day2":
+                wrapper.append(_label("day2_main1"))
+            tail = [_label(end_label)]
+            if nxt:
+                tail.append(_jump(nxt))
+            else:
+                tail.append({"type": "chapter_end", "title": "Конец"})
+            segments[key] = wrapper + nodes + tail
+            logger.info("%s: local script %s: %d nodes",
+                        self.name, files[key], len(nodes))
+        return segments, parser.routes, sorted(segments.keys(),
+                                               key=order.index), \
+            list(parser.cg_names)
+
+    def _menu_text(self):
+        text = _UI["menu"]
+        if self._local_found:
+            text += "\nЛокальный скрипт: " + ", ".join(
+                f"{k}.rpy" for k in self._local_found)
+        else:
+            text += ("\nЛокальный скрипт не найден: положи .rpy в "
+                     "/sdcard/EverlastingSummer/")
+        return text
+
     async def load_data(self, force: bool = False) -> bool:
-        if self.dialogs_data is not None and self.routes_data is not None and not force:
+        sig = self._local_signature()
+        if (self.dialogs_data is not None and self.routes_data is not None
+                and not force and sig == self._local_sig):
             return True
-        try:
-            dialogs = await self.json_load(self.dialogs_url)
-            routes = await self.json_load(self.routes_url)
-        except Exception:
-            return False
-        prologue_nodes = dialogs.get("prologue") if isinstance(dialogs, dict) else None
-        if not isinstance(prologue_nodes, list):
-            return False
-        all_nodes = list(prologue_nodes) + copy.deepcopy(DAY1_NODES) + copy.deepcopy(DAY2_NODES)
+        segments, local_routes, found, cg_names = \
+            await asyncio.to_thread(self._load_local_scripts)
+        self._local_found = found
+        self._local_sig = sig
+        self._gallery_extra = [n for n in cg_names
+                               if n not in GALLERY_NAMES]
+        prologue_nodes = None
+        routes = {}
+        if "prologue" not in segments:
+            try:
+                dialogs = await self.json_load(self.dialogs_url)
+                routes = await self.json_load(self.routes_url)
+                prologue_nodes = dialogs.get("prologue") \
+                    if isinstance(dialogs, dict) else None
+            except Exception:
+                prologue_nodes = None
+            if not isinstance(prologue_nodes, list):
+                if not segments:
+                    return False
+                prologue_nodes = [_label("prologue_local"),
+                                  _jump("local_day1_start"
+                                        if "day1" in segments
+                                        else "day1_start")]
+                routes = {}
+        all_nodes = []
+        if "prologue" in segments:
+            all_nodes += segments["prologue"]
+        else:
+            all_nodes += list(prologue_nodes)
+        if "day1" in segments:
+            all_nodes += segments["day1"]
+        else:
+            all_nodes += copy.deepcopy(DAY1_NODES)
+        if "day2" in segments:
+            all_nodes += segments["day2"]
+        else:
+            day2 = copy.deepcopy(DAY2_NODES)
+            if "day3" in segments:
+                # встроенный день второй ведёт в локальный третий
+                for node in reversed(day2):
+                    if isinstance(node, dict) and \
+                            node.get("type") == "chapter_end":
+                        node.clear()
+                        node.update(_jump("local_day3_start"))
+                        break
+            all_nodes += day2
+        for key, _names in self._LOCAL_FILES[3:]:
+            if key in segments:
+                all_nodes += segments[key]
         self.dialogs_data = {"prologue": all_nodes}
         self.routes_data = routes if isinstance(routes, dict) else {}
         self.routes_data.update(copy.deepcopy(DAY1_ROUTES))
         self.routes_data.update(copy.deepcopy(DAY2_ROUTES))
+        self.routes_data.update(local_routes)
         self.label_index = {}
         for node_index, node in enumerate(all_nodes):
             if isinstance(node, dict) and node.get("type") == "label":
-                self.label_index[node.get("name")] = ("prologue", node_index)
+                # первый лейбл с именем побеждает (обёртки сегментов)
+                self.label_index.setdefault(
+                    node.get("name"), ("prologue", node_index))
         return True
 
     # ---------- state ----------
@@ -2802,8 +3550,12 @@ class EverlastingSummer(ModuleBase):
     async def _settings_save(self) -> None:
         await self._db_set_json("settings", self._settings)
 
+    def _gallery_items(self):
+        return list(GALLERY_ITEMS) + [(n, n) for n in self._gallery_extra]
+
     async def _gallery_unlock(self, name) -> None:
-        if name in GALLERY_NAMES and name not in self._gallery_seen:
+        if (name in GALLERY_NAMES or name in self._gallery_extra) \
+                and name not in self._gallery_seen:
             self._gallery_seen.append(name)
             await self._db_set_json("gallery", self._gallery_seen)
 
@@ -2851,11 +3603,18 @@ class EverlastingSummer(ModuleBase):
         return [row, [{"text": "Назад",
                        "callback": self._cb_back_from_saves}]]
 
-    def choice_kb(self, route_id: str):
+    def _route_items(self, route_id: str, state=None):
         opts = (self.routes_data or {}).get(route_id, {}).get("options", {})
+        vars_data = (state or {}).get("vars", {}) if isinstance(state, dict) else {}
+        return [(txt, data) for txt, data in opts.items()
+                if not (data or {}).get("cond")
+                or _eval_expr(data["cond"], vars_data)]
+
+    def choice_kb(self, route_id: str, state=None):
         rows = [[{"text": txt, "callback": self._cb_pick_option,
                   "args": (route_id, i)}]
-                for i, txt in enumerate(opts.keys())]
+                for i, (txt, _data) in enumerate(
+                    self._route_items(route_id, state))]
         rows.append([{"text": "◄", "callback": self._cb_prev_step}])
         rows.append([{"text": "Сохранить", "callback": self._cb_save_menu,
                       "args": ("save",)}])
@@ -2876,6 +3635,7 @@ class EverlastingSummer(ModuleBase):
             "scene": copy.deepcopy(state_data.get("scene")),
             "vars": copy.deepcopy(state_data.get("vars", {})),
             "history": copy.deepcopy(state_data.get("history", [])),
+            "call_stack": copy.deepcopy(state_data.get("call_stack", [])),
             "mode": "play",
         }
 
@@ -2997,16 +3757,32 @@ class EverlastingSummer(ModuleBase):
         out = out.replace("&lt;br/&gt;", "<br/>").replace("&lt;br&gt;", "<br/>")
         return out
 
+    @staticmethod
+    def _interpolate(text, state_data):
+        vars_data = (state_data or {}).get("vars", {})
+
+        def repl(m):
+            name = m.group(1).strip()
+            if name in vars_data:
+                return str(vars_data[name])
+            return {"player_name": "Семён"}.get(name, "")
+
+        return re.sub(r"\[([\w.]+)\]", repl, str(text))
+
     def render_dialogs(self, state_data):
         pending = state_data.get("pending") or {}
         if pending.get("type") == "dialogue":
             who = (pending.get("character") or pending.get("char_id")
                    or _UI["or_character"]).strip()
-            txt = " ".join(pending.get("parts", [])[: pending.get("part", 1)])
+            txt = self._interpolate(
+                " ".join(pending.get("parts", [])[: pending.get("part", 1)]),
+                state_data)
             return (f"<b>{html.escape(who)}:</b>\n"
                     f"<blockquote>{self._scenario_html(txt)}</blockquote>")
         if pending.get("type") == "narration":
-            txt = " ".join(pending.get("parts", [])[: pending.get("part", 1)])
+            txt = self._interpolate(
+                " ".join(pending.get("parts", [])[: pending.get("part", 1)]),
+                state_data)
             return self._scenario_html(txt)
         return ""
 
@@ -3018,7 +3794,16 @@ class EverlastingSummer(ModuleBase):
             cut_speed = float(self._set("cut_speed"))
         except (TypeError, ValueError):
             cut_speed = self._cfg_float("cut_speed", 3.0)
+        steps = 0
         while True:
+            steps += 1
+            if steps > 20000:
+                logger.warning("%s: scenario loop guard", self.name)
+                state_data["mode"] = "menu"
+                await self.state_set(state_data)
+                await self.ui(call, self._menu_text(), self.menu_kb(),
+                              self.menu_image, is_call=True)
+                return
             chapter_nodes = (self.dialogs_data or {}).get("prologue", [])
             node_index = state_data.get("idx", 0)
             if node_index >= len(chapter_nodes):
@@ -3056,6 +3841,58 @@ class EverlastingSummer(ModuleBase):
                         self.menu_kb(), await self._resolve_photo(state_data), is_call=True)
                     return
                 state_data["idx"] = node_index + 1
+                continue
+
+            if node_type == "set_var":
+                vars_data = dict(state_data.get("vars") or {})
+                _exec_assign(node.get("expr", ""), vars_data)
+                state_data["vars"] = vars_data
+                state_data["idx"] = node_index + 1
+                continue
+
+            if node_type == "cond_jump":
+                if _eval_expr(node.get("expr", ""),
+                              state_data.get("vars") or {}):
+                    target = self.label_index.get(node.get("label"))
+                    if target:
+                        state_data["chapter"], state_data["idx"] = target
+                        continue
+                state_data["idx"] = node_index + 1
+                continue
+
+            if node_type == "call":
+                target = self.label_index.get(node.get("label"))
+                if target:
+                    stack = list(state_data.get("call_stack") or [])
+                    stack.append(node_index + 1)
+                    state_data["call_stack"] = stack[-50:]
+                    state_data["chapter"], state_data["idx"] = target
+                else:
+                    state_data["idx"] = node_index + 1
+                continue
+
+            if node_type == "return":
+                stack = list(state_data.get("call_stack") or [])
+                if stack:
+                    state_data["idx"] = stack.pop()
+                    state_data["call_stack"] = stack
+                else:
+                    target = self.label_index.get(node.get("end"))
+                    if target:
+                        state_data["chapter"], state_data["idx"] = target
+                    else:
+                        state_data["idx"] = node_index + 1
+                continue
+
+            if node_type == "pause":
+                state_data["idx"] = node_index + 1
+                if self._set("cutscenes"):
+                    try:
+                        delay = min(float(node.get("duration", 1.0)), 5.0)
+                    except (TypeError, ValueError):
+                        delay = 0.0
+                    if delay > 0:
+                        await asyncio.sleep(delay)
                 continue
 
             if node_type == "jump":
@@ -3125,7 +3962,7 @@ class EverlastingSummer(ModuleBase):
                 state_data["pending"] = {"type": "route", "id": route_id}
                 state_data["mode"] = "play"
                 await self.state_set(state_data)
-                await self.ui(call, self._scenario_html(question), self.choice_kb(route_id),
+                await self.ui(call, self._scenario_html(question), self.choice_kb(route_id, state_data),
                               await self._resolve_photo(state_data), is_call=True)
                 return
 
@@ -3156,7 +3993,8 @@ class EverlastingSummer(ModuleBase):
                 "scene": copy.deepcopy(state.get("scene")),
                 "vars": copy.deepcopy(state.get("vars", {})),
                 "mode": state.get("mode", "play"),
-                "chapter": state.get("chapter")}
+                "chapter": state.get("chapter"),
+                "call_stack": copy.deepcopy(state.get("call_stack", []))}
 
     def _push_history(self, state):
         hist = list(state.get("history") or [])
@@ -3172,7 +4010,7 @@ class EverlastingSummer(ModuleBase):
             question = ((self.routes_data or {}).get(route_id, {})
                         .get("question") or _UI["default_route_question"])
             await self.ui(call, self._scenario_html(question),
-                          self.choice_kb(route_id),
+                          self.choice_kb(route_id, state),
                           await self._resolve_photo(state), is_call=True)
             return
         if pending.get("type") in ("dialogue", "narration"):
@@ -3203,7 +4041,7 @@ class EverlastingSummer(ModuleBase):
         state["mode"] = "menu"
         state["pending"] = None
         await self.state_set(state)
-        await self.ui(call, _UI["menu"], self.menu_kb(), self.menu_image,
+        await self.ui(call, self._menu_text(), self.menu_kb(), self.menu_image,
                       is_call=True)
 
     async def _cb_disclaimer(self, call):
@@ -3213,7 +4051,7 @@ class EverlastingSummer(ModuleBase):
 
     # ---------- галерея и настройки, как в игре ----------
     def gallery_kb(self, index: int):
-        total = len(GALLERY_ITEMS)
+        total = len(self._gallery_items())
         return [
             [{"text": "◄", "callback": self._cb_gallery,
               "args": ((index - 1) % total,)},
@@ -3225,11 +4063,14 @@ class EverlastingSummer(ModuleBase):
         ]
 
     async def _cb_gallery(self, call, index: int = 0):
-        total = len(GALLERY_ITEMS)
+        items = self._gallery_items()
+        total = len(items)
         index = int(index) % total
-        name, title = GALLERY_ITEMS[index]
+        name, title = items[index]
         unlocked = bool(self._set("gallery_all")) or name in self._gallery_seen
-        opened = total if self._set("gallery_all") else len(self._gallery_seen)
+        opened = total if self._set("gallery_all") else len(
+            [x for x in self._gallery_seen
+             if x in GALLERY_NAMES or x in self._gallery_extra])
         header = _UI["gallery_header"].format(opened, total)
         if unlocked:
             text = f"{header}\n<b>{html.escape(title)}</b>"
@@ -3346,8 +4187,7 @@ class EverlastingSummer(ModuleBase):
             return
         state = self.state_get()
         self._push_history(state)
-        items = list(((self.routes_data or {}).get(route_id, {})
-                      .get("options") or {}).items())
+        items = self._route_items(route_id, state)
         if option_index < 0 or option_index >= len(items):
             return
         _, option_data = items[option_index]
@@ -3399,7 +4239,7 @@ class EverlastingSummer(ModuleBase):
                 route_id = pending.get("id")
                 question = ((self.routes_data or {}).get(route_id, {})
                             .get("question") or _UI["default_route_question"])
-                await self.ui(call, self._scenario_html(question), self.choice_kb(route_id),
+                await self.ui(call, self._scenario_html(question), self.choice_kb(route_id, state),
                               await self._resolve_photo(state), is_call=True)
                 return
             await self.ui(call, self.render_dialogs(state) or _UI["or_game"],
@@ -3461,4 +4301,4 @@ class EverlastingSummer(ModuleBase):
         if not await self.load_data():
             await self._answer(message, _UI["bad"])
             return
-        await self.ui(message, _UI["menu"], self.menu_kb(), self.menu_image)
+        await self.ui(message, self._menu_text(), self.menu_kb(), self.menu_image)
