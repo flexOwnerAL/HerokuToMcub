@@ -4,7 +4,7 @@
 
 # name: AutoResponder
 # author: @ReMMods && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Умный автоответчик по графику работы из профиля с поддержкой премиум-эмодзи (нативный порт под MCUB)
 """
 AutoResponder — нативный MCUB-fork порт.
@@ -90,7 +90,7 @@ _DEFAULT_TEMPLATE = (
 
 class AutoResponder(ModuleBase):
     name = "AutoResponder"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@ReMMods && ported to mcub by @rootslop"
     description = {
         "ru": "Умный автоответчик по графику работы из профиля с поддержкой премиум-эмодзи",
@@ -190,7 +190,10 @@ class AutoResponder(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

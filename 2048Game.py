@@ -4,7 +4,7 @@
 
 # name: Game2048
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.1.1
+# version: 1.1.2
 # description: Игра 2048 с лобби, настройками партии и таблицей лидеров (нативный порт под MCUB)
 """
 Game2048 — нативный MCUB-fork порт модуля @Scp079Modules.
@@ -203,7 +203,7 @@ class _Board2048:
 
 class Game2048(ModuleBase):
     name = "Game2048"
-    version = "1.1.1"
+    version = "1.1.2"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Игра 2048 с лобби и таблицей лидеров",
@@ -306,7 +306,10 @@ class Game2048(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

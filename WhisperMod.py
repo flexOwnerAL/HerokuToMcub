@@ -6,7 +6,7 @@
 
 # name: WhisperMod
 # author: @nercymods & @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Транскрибация через OpenAI и Groq Whisper (нативный порт под MCUB)
 """
 WhisperMod — нативный MCUB-fork порт транскрибации Whisper.
@@ -569,7 +569,7 @@ _apply_premium(_UI_RU, _UI_EN)
 
 class WhisperMod(ModuleBase):
     name = "WhisperMod"
-    version = "1.0.1"
+    version = "1.0.2"
     author = "@nercymods & @Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Транскрибация через OpenAI и Groq Whisper: ротация ключей, модели и лимиты из API",
@@ -727,7 +727,10 @@ class WhisperMod(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

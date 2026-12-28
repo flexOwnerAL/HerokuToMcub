@@ -4,7 +4,7 @@
 
 # name: FileTools
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Инструменты для работы с файлами: чтение текста, просмотр PDF и конвертация (нативный порт под MCUB)
 """
 FileTools — нативный MCUB-fork порт файловых инструментов.
@@ -187,7 +187,7 @@ class _SafetyLimitError(RuntimeError):
 
 class FileTools(ModuleBase):
     name = "FileTools"
-    version = "1.0.1"
+    version = "1.0.2"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Инструменты для работы с файлами: чтение текста, просмотр PDF и конвертация",
@@ -284,7 +284,10 @@ class FileTools(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

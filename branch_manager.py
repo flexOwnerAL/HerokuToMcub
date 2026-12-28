@@ -4,7 +4,7 @@
 
 # name: BranchManager
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Управление ветками и репозиториями юзербота (нативный порт под MCUB)
 """
 BranchManager — нативный MCUB-fork порт модуля @H_SunMods.
@@ -123,7 +123,7 @@ _BRANCH_RE = re.compile(r"^[A-Za-z0-9][\w./-]*$")
 
 class BranchManager(ModuleBase):
     name = "BranchManager"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Модуль для управления версиями вашего юзербота",
@@ -244,7 +244,10 @@ class BranchManager(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

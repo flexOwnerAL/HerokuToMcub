@@ -4,7 +4,7 @@
 
 # name: ChatGuard
 # author: @KaguraReMM && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Защита чатов и лс от спама, ссылок, стикерпаков и запрещенных слов (нативный порт под MCUB)
 """
 ChatGuard — нативный MCUB-fork порт.
@@ -71,7 +71,7 @@ _UI = {
 
 class ChatGuard(ModuleBase):
     name = "ChatGuard"
-    version = "1.0.1"
+    version = "1.0.2"
     author = "@KaguraReMM && ported to mcub by @rootslop"
     description = {
         "ru": "Защита чатов и лс от спама, ссылок, стикерпаков и запрещенных слов",
@@ -163,7 +163,10 @@ class ChatGuard(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

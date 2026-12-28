@@ -6,7 +6,7 @@
 
 # name: TgTheme
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Модуль который создает тг-тему по фото (нативный порт под MCUB)
 """
 TgTheme — нативный MCUB-fork порт модуля @H_SunMods.
@@ -482,7 +482,7 @@ def _process_photo(photo_bytes: bytes, alpha_hex: str = "ff") -> bytes:
 
 class tgtheme(ModuleBase):
     name = "TgTheme"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Модуль который создает тг-тему по фото",
@@ -555,7 +555,10 @@ class tgtheme(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

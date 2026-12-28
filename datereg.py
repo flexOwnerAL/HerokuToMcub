@@ -9,7 +9,7 @@
 
 # name: Datereg
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Примерная дата регистрации аккаунта Telegram по ID (нативный порт под MCUB)
 """
 Datereg — нативный MCUB-fork порт модуля @H_SunMods.
@@ -120,7 +120,10 @@ class _McubAdapter:
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)
@@ -437,7 +440,7 @@ def _age_parts(start: date, end: date):
 
 class Datereg(_McubAdapter, ModuleBase):
     name = "Datereg"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Показывает примерную дату создания аккаунта Telegram по ID",

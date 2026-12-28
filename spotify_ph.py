@@ -3,7 +3,7 @@
 
 # name: spotify_ph
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Прогресс-бар играющего трека в Spotify (нативный порт под MCUB)
 """
 spotify_ph — нативный MCUB-fork порт модуля @H_SunMods.
@@ -51,7 +51,7 @@ _SPARKLE = _ce("5352775628850505976", "💫")
 
 class spotifyph(ModuleBase):
     name = "spotify_ph"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Прогресс бар играющего трека в спотифай",
@@ -154,7 +154,10 @@ class spotifyph(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

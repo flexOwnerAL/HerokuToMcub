@@ -4,7 +4,7 @@
 
 # name: ChatCopy
 # author: @SenkoGuardianModules && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Копирование чатов с топиками (форумами), слежка, профили и панель (нативный порт под MCUB)
 """
 ChatCopy — нативный MCUB-fork порт модуля @SenkoGuardianModules (оригинал v1.7.0).
@@ -96,7 +96,7 @@ FILTER_NO_AD = "no_ad"
 
 class ChatCopy(ModuleBase):
     name = "ChatCopy"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@SenkoGuardianModules && ported to mcub by @rootslop"
     description = {
         "ru": "Копирование чатов с топиками, слежка, профили и панель управления",
@@ -441,7 +441,10 @@ class ChatCopy(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

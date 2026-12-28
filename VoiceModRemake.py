@@ -9,7 +9,7 @@
 # requires: yt-dlp py-tgcalls==1.1.6
 # name: VoiceModRemake
 # author: @space_modules, @ReMMods && ported to mcub by @rootslop
-# version: 1.1.0
+# version: 1.1.1
 # description: Музыка и видео в голосовых чатах (нативный порт под MCUB)
 """
 VoiceModRemake — нативный MCUB-fork порт.
@@ -69,7 +69,7 @@ EMOJI_RICH = {
 
 class VoiceModRemake(ModuleBase):
     name = "VoiceModRemake"
-    version = "1.1.0"
+    version = "1.1.1"
     author = "@space_modules, @ReMMods && ported to mcub by @rootslop"
     description = {
         "ru": "Музыка и видео в голосовых чатах: очередь, повтор, скорость, пульт",
@@ -581,7 +581,7 @@ class VoiceModRemake(ModuleBase):
             return
         args = self._args(event)
         chat_id, query = await self._resolve_target(event, args)
-        message = getattr(event, "message", event)
+        message = event if isinstance(getattr(event, "message", None), (str, type(None))) else event.message
         reply = None
         with contextlib.suppress(Exception):
             reply = await message.get_reply_message()

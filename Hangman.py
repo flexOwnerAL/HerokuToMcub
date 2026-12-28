@@ -6,7 +6,7 @@
 
 # name: Hangman
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Висилица с кнопками-буквами и картинками стадий (нативный порт под MCUB)
 """
 Hangman — нативный MCUB-fork порт модуля @H_SunMods.
@@ -69,7 +69,7 @@ _LETTERS = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
 
 class Hangman(ModuleBase):
     name = "Hangman"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Висилица с кнопками-буквами и картинками стадий",
@@ -194,7 +194,10 @@ class Hangman(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

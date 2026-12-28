@@ -4,7 +4,7 @@
 
 # name: Mikuru
 # author: @SunnexGB && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Цензурует слова фразой Микуру Асахины (нативный порт под MCUB)
 """
 Mikuru — нативный MCUB-fork порт модуля @SunnexGB.
@@ -67,7 +67,7 @@ _DEFAULT_IGNORED = "-1002410964167,-1002341345589,-1001697279580,-1001554874075,
 
 class Mikuru(ModuleBase):
     name = "Mikuru"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@SunnexGB && ported to mcub by @rootslop"
     description = {
         "ru": "Цензурует слова фразой Микуру Асахины",
@@ -185,7 +185,10 @@ class Mikuru(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

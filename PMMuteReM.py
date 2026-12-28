@@ -4,7 +4,7 @@
 
 # name: PMMute
 # author: @ReMMods, @KaguraReMM && ported to mcub by @rootslop
-# version: 1.2.0
+# version: 1.2.1
 # description: Модуль для мута пользователя в ЛС (нативный порт под MCUB)
 """
 PMMute — нативный MCUB-fork порт модуля мута в личных сообщениях.
@@ -42,7 +42,7 @@ E_MUTE = '<a href="tg://emoji?id=5409003906170651374">🔇</a>'
 
 class PMMute(ModuleBase):
     name = "PMMute"
-    version = "1.2.0"
+    version = "1.2.1"
     author = "@ReMMods, @KaguraReMM && ported to mcub by @rootslop"
     description = {
         "ru": "Модуль для мута пользователя в ЛС",
@@ -84,7 +84,7 @@ class PMMute(ModuleBase):
     @staticmethod
     def _args(event) -> str:
         """Аргументы команды из event.raw_text (всё после команды)."""
-        message = getattr(event, "message", event)
+        message = event if isinstance(getattr(event, "message", None), (str, type(None))) else event.message
         raw = (
             getattr(event, "raw_text", None)
             or getattr(message, "raw_text", None)
@@ -96,7 +96,10 @@ class PMMute(ModuleBase):
 
     @staticmethod
     def _message(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     @classmethod
     def _chat_id(cls, event):

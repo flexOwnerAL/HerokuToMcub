@@ -5,7 +5,7 @@
 
 # name: Rule34
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.3
+# version: 1.0.4
 # description: Поиск артов rule34 по тегам с листалкой (нативный порт под MCUB)
 """
 Rule34 — нативный MCUB-fork порт модуля @H_SunMods.
@@ -117,7 +117,10 @@ class _McubAdapter:
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)
@@ -375,7 +378,7 @@ import uuid
 
 class Rule34(_McubAdapter, ModuleBase):
     name = "Rule34"
-    version = "1.0.3"
+    version = "1.0.4"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Поиск артов rule34 по тегам с листалкой",

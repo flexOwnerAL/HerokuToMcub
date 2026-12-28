@@ -4,7 +4,7 @@
 
 # name: PairAvatars
 # author: @SunnexGB && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Создаёт парные авы (нативный порт под MCUB)
 """
 PairAvatars — нативный MCUB-fork порт модуля @SunnexGB.
@@ -62,7 +62,7 @@ def _split_pair(data: bytes):
 
 class pairavatars(ModuleBase):
     name = "PairAvatars"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@SunnexGB && ported to mcub by @rootslop"
     description = {
         "ru": "Создаёт парные авы",
@@ -133,7 +133,10 @@ class pairavatars(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

@@ -4,7 +4,7 @@
 
 # name: FirstComment
 # author: @ReMMods, @KaguraReMM, @remiuc && ported to mcub by @rootslop
-# version: 1.0.7
+# version: 1.0.8
 # description: Автокомментарии под постами в каналах (нативный порт под MCUB)
 """
 FirstComment — нативный MCUB-fork порт модуля автокомментариев.
@@ -208,7 +208,7 @@ _DEFAULT_TEXTS = [
 
 class FirstComment(ModuleBase):
     name = "FirstComment"
-    version = "1.0.7"
+    version = "1.0.8"
     author = "@ReMMods, @KaguraReMM, @remiuc && ported to mcub by @rootslop"
     description = {
         "ru": "Автокомментарии под постами в каналах (ускоренная версия)",
@@ -744,7 +744,7 @@ class FirstComment(ModuleBase):
     @command("fctext", doc_ru="<текст> — заменить общий пул на один текст",
              doc_en="<text> — replace the shared pool with one text")
     async def cmd_fctext(self, event) -> None:
-        text = _extract_arg_with_emoji(getattr(event, "message", event))
+        text = _extract_arg_with_emoji(event if isinstance(getattr(event, "message", None), (str, type(None))) else event.message)
         if not text:
             await self.edit(event, "<b>Укажи текст.</b>", as_html=True)
             return
@@ -755,7 +755,7 @@ class FirstComment(ModuleBase):
     @command("fcaddtext", doc_ru="<текст> — добавить текст в общий пул",
              doc_en="<text> — add a text to the shared pool")
     async def cmd_fcaddtext(self, event) -> None:
-        text = _extract_arg_with_emoji(getattr(event, "message", event))
+        text = _extract_arg_with_emoji(event if isinstance(getattr(event, "message", None), (str, type(None))) else event.message)
         if not text:
             await self.edit(event, "<b>Укажи текст.</b>", as_html=True)
             return
@@ -790,7 +790,7 @@ class FirstComment(ModuleBase):
                 event, f"<code>{self._p()}fcchaddtext @channel текст</code>",
                 as_html=True)
             return
-        text = _extract_arg_with_emoji(getattr(event, "message", event), skip_tokens=1)
+        text = _extract_arg_with_emoji(event if isinstance(getattr(event, "message", None), (str, type(None))) else event.message, skip_tokens=1)
         try:
             cid = await self._parse_channel(parts[0])
         except TypeError:
@@ -887,7 +887,7 @@ class FirstComment(ModuleBase):
     async def fc_watcher(self, event) -> None:
         if not self.active or not self.channels:
             return
-        message = getattr(event, "message", event)
+        message = event if isinstance(getattr(event, "message", None), (str, type(None))) else event.message
         if getattr(message, "action", None):
             return
         chat_id = getattr(event, "chat_id", None) or getattr(message, "chat_id", None)

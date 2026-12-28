@@ -2,7 +2,7 @@
 
 # name: Dabstep
 # author: @Scp079TheOldAi && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Добавляет «Дабстеп» (или свои слова) в конец исходящих сообщений (нативный порт под MCUB)
 """
 Dabstep — нативный MCUB-fork порт модуля @Scp079TheOldAi.
@@ -62,7 +62,7 @@ _HREF_EMOJI_RE = re.compile(
 
 class Dabstep(ModuleBase):
     name = "Dabstep"
-    version = "1.0.1"
+    version = "1.0.2"
     author = "@Scp079TheOldAi && ported to mcub by @rootslop"
     description = {
         "ru": "Добавляет «Дабстеп» (или свои слова) в конец исходящих сообщений",
@@ -168,7 +168,10 @@ class Dabstep(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

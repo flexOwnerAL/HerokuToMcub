@@ -12,7 +12,7 @@
 
 # name: AniSearch
 # author: Author: @hikarimods | Forked by: @SunnexGB && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Ищет серию и тайм-код аниме по скриншоту через trace.moe (нативный порт под MCUB)
 """
 AniSearch — нативный MCUB-fork порт модуля @hikarimods (форк @SunnexGB).
@@ -121,7 +121,10 @@ class _McubAdapter:
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)
@@ -377,7 +380,7 @@ class _McubAdapter:
 
 class AniSearch(_McubAdapter, ModuleBase):
     name = "AniSearch"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "Author: @hikarimods | Forked by: @SunnexGB && ported to mcub by @rootslop"
     description = {
         "ru": "Ищет серию и тайм-код аниме по скриншоту (trace.moe + AniList)",

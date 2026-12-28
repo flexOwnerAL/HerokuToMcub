@@ -4,7 +4,7 @@
 
 # name: EverlastingSummer
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.8.1
+# version: 1.8.2
 # description: Бесконечное лето: пролог, все дни и концовки визуальной новеллы с сохранениями (нативный порт под MCUB)
 """
 EverlastingSummer — нативный MCUB-fork порт модуля @H_SunMods.
@@ -3026,7 +3026,7 @@ class _RenpyParser:
 
 class EverlastingSummer(ModuleBase):
     name = "EverlastingSummer"
-    version = "1.8.1"
+    version = "1.8.2"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Бесконечное лето: пролог, день первый и день второй визуальной новеллы с сохранениями",
@@ -3180,7 +3180,10 @@ class EverlastingSummer(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

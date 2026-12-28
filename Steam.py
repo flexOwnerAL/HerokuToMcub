@@ -5,7 +5,7 @@
 
 # name: Steam
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Профили, игры, цены, маркет и серверы Steam (нативный порт под MCUB)
 """
 Steam — нативный MCUB-fork порт информационно-аналитического
@@ -673,7 +673,7 @@ class Steam(ModuleBase):
     """Информационно-аналитический модуль для взаимодействия с сервисами и протоколами Steam."""
 
     name = "Steam"
-    version = "1.0.1"
+    version = "1.0.2"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Информационно-аналитический модуль для взаимодействия с сервисами и протоколами Steam",
@@ -815,7 +815,7 @@ class Steam(ModuleBase):
         try:
             return self.args_raw(event) or ""
         except Exception:
-            message = getattr(event, "message", event)
+            message = event if isinstance(getattr(event, "message", None), (str, type(None))) else event.message
             raw = (getattr(event, "raw_text", None)
                    or getattr(message, "raw_text", "") or "")
             parts = str(raw).split(maxsplit=1)
@@ -823,7 +823,10 @@ class Steam(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     async def _get_reply(self, event):
         try:

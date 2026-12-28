@@ -5,7 +5,7 @@
 
 # name: SpotiSaver
 # author: @SunnexGB && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Скачивание музыки из Spotify по ссылке (нативный порт под MCUB)
 """
 SpotiSaver — нативный MCUB-fork порт модуля @SunnexGB.
@@ -115,7 +115,10 @@ class _McubAdapter:
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)
@@ -387,7 +390,7 @@ _STORAGE_URL = ("https://usc1.contabostorage.com/"
 
 class SpotiSaver(_McubAdapter, ModuleBase):
     name = "SpotiSaver"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@SunnexGB && ported to mcub by @rootslop"
     description = {
         "ru": "Скачивание музыки из Spotify по ссылке",

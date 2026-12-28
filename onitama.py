@@ -7,7 +7,7 @@
 
 # name: Onitama
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Мини-игра Онитама для двоих, поле 5×5, карты ходов и баннер партии (нативный порт под MCUB)
 """
 Onitama — нативный MCUB-fork порт модуля @H_SunMods.
@@ -222,7 +222,7 @@ class _Game:
 
 class Onitama(ModuleBase):
     name = "Onitama"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Мини-игра Онитама для двоих, поле 5×5",
@@ -302,7 +302,10 @@ class Onitama(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

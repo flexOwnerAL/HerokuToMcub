@@ -10,7 +10,7 @@
 
 # name: dcdl
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Adult video downloader (Deubaso Composifity): панель, превью, прогресс, история (нативный порт под MCUB)
 """
 dcdl (Deubaso Composifity) — нативный MCUB-fork порт модуля @H_SunMods.
@@ -115,7 +115,7 @@ _BUSY_STATES = ("checking", "downloading", "uploading")
 
 class dcdl(ModuleBase):
     name = "dcdl"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Загрузчик видео 18+ с панелью, превью, прогрессом и историей",
@@ -269,7 +269,10 @@ class dcdl(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

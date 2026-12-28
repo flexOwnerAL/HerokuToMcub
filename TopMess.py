@@ -5,7 +5,7 @@
 
 # name: TopMess
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 2.0.1
+# version: 2.0.2
 # description: Топ пользователей чата по количеству сообщений с графиком (нативный порт под MCUB)
 """
 TopMess — нативный MCUB-fork порт модуля топа сообщений.
@@ -128,7 +128,7 @@ TIME_RE = re.compile(r"^(\d+)([hdwmyчднмг])$", re.IGNORECASE)
 
 class TopMess(ModuleBase):
     name = "TopMess"
-    version = "2.0.1"
+    version = "2.0.2"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Топ пользователей чата по количеству сообщений с графиком",
@@ -195,7 +195,7 @@ class TopMess(ModuleBase):
         try:
             return (self.args_raw(event) or "").strip()
         except Exception:
-            message = getattr(event, "message", event)
+            message = event if isinstance(getattr(event, "message", None), (str, type(None))) else event.message
             raw = (getattr(event, "raw_text", None)
                    or getattr(message, "raw_text", "") or "")
             parts = str(raw).split(maxsplit=1)
@@ -403,7 +403,7 @@ class TopMess(ModuleBase):
 
     async def _resolve_target_user(self, event, raw_arg):
         """Извлекает user_id из реплая, @username или числового ID."""
-        message = getattr(event, "message", event)
+        message = event if isinstance(getattr(event, "message", None), (str, type(None))) else event.message
         try:
             reply = await message.get_reply_message()
         except Exception:
@@ -586,8 +586,7 @@ class TopMess(ModuleBase):
 
     async def _send_menu(self, event, target_chat_id: int) -> None:
         text = self._main_menu_text(target_chat_id)
-        chat_id = getattr(event, "chat_id", None) or getattr(
-            getattr(event, "message", event), "chat_id", None)
+        chat_id = getattr(event, "chat_id", None) or getattr(event, "chat_id", None)
         try:
             rich_form = getattr(self.subinline, "rich_form", None)
             if rich_form is not None and chat_id:
@@ -677,8 +676,7 @@ class TopMess(ModuleBase):
              doc_ru="Меню настроек топа для текущего чата",
              doc_en="Top settings menu for the current chat")
     async def cmd_chatcfg(self, event) -> None:
-        chat_id = getattr(event, "chat_id", None) or getattr(
-            getattr(event, "message", event), "chat_id", None)
+        chat_id = getattr(event, "chat_id", None) or getattr(event, "chat_id", None)
         await self._send_menu(event, int(chat_id or 0))
 
     @command("topcfg",
@@ -706,8 +704,7 @@ class TopMess(ModuleBase):
         if not target_id:
             await self._answer(event, ui["no_user"])
             return
-        chat_id = getattr(event, "chat_id", None) or getattr(
-            getattr(event, "message", event), "chat_id", None)
+        chat_id = getattr(event, "chat_id", None) or getattr(event, "chat_id", None)
         if is_local and chat_id:
             chat_cfg = self._get_chat_settings(int(chat_id))
             blocked = [int(u) for u in chat_cfg.get("blocked_users", []) or []
@@ -741,8 +738,7 @@ class TopMess(ModuleBase):
     async def cmd_unblockuser(self, event) -> None:
         ui = self._ui()
         raw_target, is_local = self._parse_block_args(self._args(event))
-        chat_id = getattr(event, "chat_id", None) or getattr(
-            getattr(event, "message", event), "chat_id", None)
+        chat_id = getattr(event, "chat_id", None) or getattr(event, "chat_id", None)
 
         if raw_target and raw_target.lower() == "all":
             if is_local and chat_id:
@@ -811,8 +807,7 @@ class TopMess(ModuleBase):
              doc_ru="Показать чёрный список топа",
              doc_en="Show the top blocklist")
     async def cmd_blocklist(self, event) -> None:
-        chat_id = getattr(event, "chat_id", None) or getattr(
-            getattr(event, "message", event), "chat_id", None)
+        chat_id = getattr(event, "chat_id", None) or getattr(event, "chat_id", None)
         global_blocked = self._cfg_blocked()
         chat_blocked = []
         if chat_id:
@@ -865,7 +860,7 @@ class TopMess(ModuleBase):
              doc_en="[12h|1d|7d|2w|1m|1y] — top users in the chat (no args = all time)")
     async def cmd_top(self, event) -> None:
         ui = self._ui()
-        message = getattr(event, "message", event)
+        message = event if isinstance(getattr(event, "message", None), (str, type(None))) else event.message
         raw_arg = self._args(event)
         min_date = None
         time_label = None
@@ -1105,8 +1100,7 @@ class TopMess(ModuleBase):
                 event,
                 caption + "\n<i>График недоступен (нет matplotlib/numpy).</i>")
             return
-        chat_id = getattr(event, "chat_id", None) or getattr(
-            getattr(event, "message", event), "chat_id", None)
+        chat_id = getattr(event, "chat_id", None) or getattr(event, "chat_id", None)
         try:
             await self.client.send_file(
                 chat_id, buf, caption=caption, parse_mode="html",

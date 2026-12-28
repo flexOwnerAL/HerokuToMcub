@@ -5,7 +5,7 @@
 
 # name: VirusTotalChecker
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Анализ файлов, архивов, хэшей, URL, IP и доменов через VirusTotal API v3 (нативный порт под MCUB)
 """
 VirusTotalChecker — нативный MCUB-fork порт проверки VirusTotal.
@@ -569,7 +569,7 @@ _apply_premium(_UI_RU, _UI_EN)
 
 class VirusTotalChecker(ModuleBase):
     name = "VirusTotalChecker"
-    version = "1.0.1"
+    version = "1.0.2"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Анализ файлов, архивов, контрольных сумм, URL, IP-адресов и доменов через VirusTotal API v3",
@@ -684,7 +684,10 @@ class VirusTotalChecker(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

@@ -2,7 +2,7 @@
 
 # name: MassBlock
 # author: @ReMMods && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Массовое добавление/удаление участников чата в личный ЧС по ID (нативный порт под MCUB)
 """
 MassBlock — нативный MCUB-fork порт модуля массового ЧС.
@@ -39,7 +39,7 @@ E_OK = '<a href="tg://emoji?id=5409234309691244951">✅</a>'
 
 class MassBlock(ModuleBase):
     name = "MassBlock"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@ReMMods && ported to mcub by @rootslop"
     description = {
         "ru": "Модуль для массового добавления/удаления из личного ЧС участников чата по ID",
@@ -75,7 +75,7 @@ class MassBlock(ModuleBase):
     @staticmethod
     def _args(event) -> str:
         """Аргументы команды из event.raw_text (всё после команды)."""
-        message = getattr(event, "message", event)
+        message = event if isinstance(getattr(event, "message", None), (str, type(None))) else event.message
         raw = (
             getattr(event, "raw_text", None)
             or getattr(message, "raw_text", None)

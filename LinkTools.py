@@ -4,7 +4,7 @@
 
 # name: LinkTools
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 3.0.1
+# version: 3.0.2
 # description: Сокращение URL, трассировка редиректов, чистка трекеров, QR-коды (нативный порт под MCUB)
 # License: MIT - You can modify this file but must keep author credit
 """
@@ -769,7 +769,7 @@ class _RichCall:
 
 class LinkTools(ModuleBase):
     name = "LinkTools"
-    version = "3.0.1"
+    version = "3.0.2"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Сокращение URL, трассировка редиректов, чистка трекеров, QR-коды",
@@ -876,7 +876,10 @@ class LinkTools(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)
@@ -907,7 +910,7 @@ class LinkTools(ModuleBase):
         except Exception:
             pass
         inner = getattr(message, "message", None)
-        if inner is not None and inner is not message:
+        if inner is not None and not isinstance(inner, str) and inner is not message:
             try:
                 await inner.delete()
             except Exception:

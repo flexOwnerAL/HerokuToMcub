@@ -4,7 +4,7 @@
 
 # name: FakeActions
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Имитация действий в Telegram: typing, запись, загрузка, хаос, зеркало, скриншот (нативный порт под MCUB)
 # License: MIT - You can modify this file but must keep author credit
 """
@@ -138,7 +138,7 @@ del _key
 
 class FakeActions(ModuleBase):
     name = "FakeActions"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Имитация действий в Telegram (typing, запись, загрузка, хаос, зеркало, скриншот)",
@@ -218,7 +218,10 @@ class FakeActions(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         try:
@@ -258,7 +261,7 @@ class FakeActions(ModuleBase):
         except Exception:
             pass
         inner = getattr(message, "message", None)
-        if inner is not None and inner is not message:
+        if inner is not None and not isinstance(inner, str) and inner is not message:
             try:
                 await inner.delete()
             except Exception:

@@ -6,7 +6,7 @@
 
 # name: CityInfo
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 3.0.1
+# version: 3.0.2
 # description: Подробная информация о городах, сёлах, регионах + погода (нативный порт под MCUB)
 """
 CityInfo — нативный MCUB-fork порт модуля @Scp079Modules.
@@ -689,7 +689,7 @@ def _extract_infobox_params(wikitext: str) -> Dict[str, str]:
 
 class CityInfo(ModuleBase):
     name = "CityInfo"
-    version = "3.0.1"
+    version = "3.0.2"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Подробная информация о городах, сёлах, регионах + погода",
@@ -745,7 +745,10 @@ class CityInfo(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

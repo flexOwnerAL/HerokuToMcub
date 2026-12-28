@@ -5,7 +5,7 @@
 
 # name: WhatBeatsRock
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Камень-ножницы-бумага с ИИ whatbeatsrock.com (нативный порт под MCUB)
 """
 WhatBeatsRock — нативный MCUB-fork порт модуля @H_SunMods.
@@ -64,7 +64,7 @@ _HREF_EMOJI_RE = re.compile(
 
 class WhatBeatsRock(ModuleBase):
     name = "WhatBeatsRock"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Не обычные камень ножницы бумага с ИИ",
@@ -182,7 +182,10 @@ class WhatBeatsRock(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

@@ -3,7 +3,7 @@
 
 # name: Compliments
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 4.0.1
+# version: 4.0.2
 # description: Инлайн-комплименты для девушек (нативный порт под MCUB)
 """
 Compliments — нативный MCUB-fork порт модуля @Scp079Modules.
@@ -117,7 +117,7 @@ DEFAULT_COMPLIMENTS: List[str] = [
 
 class Compliments(ModuleBase):
     name = "Compliments"
-    version = "4.0.1"
+    version = "4.0.2"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Инлайн-комплименты для девушек",
@@ -246,7 +246,10 @@ class Compliments(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)

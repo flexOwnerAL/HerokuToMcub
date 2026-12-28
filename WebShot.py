@@ -5,7 +5,7 @@
 
 # name: WebShot
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Скриншоты сайтов по ссылке или реплаю (нативный порт под MCUB)
 """
 WebShot — нативный MCUB-fork порт модуля скриншотов сайтов.
@@ -75,7 +75,7 @@ _MAX_IMAGE_BYTES = 25 * 1024 * 1024
 
 class WebShot(ModuleBase):
     name = "WebShot"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Делает скриншоты сайтов по ссылке или реплаю",
@@ -129,7 +129,7 @@ class WebShot(ModuleBase):
         try:
             return (self.args_raw(event) or "").strip()
         except Exception:
-            message = getattr(event, "message", event)
+            message = event if isinstance(getattr(event, "message", None), (str, type(None))) else event.message
             raw = (getattr(event, "raw_text", None)
                    or getattr(message, "raw_text", "") or "")
             parts = str(raw).split(maxsplit=1)
@@ -378,7 +378,7 @@ class WebShot(ModuleBase):
     )
     async def cmd_ws(self, event) -> None:
         texts = self._texts()
-        message = getattr(event, "message", event)
+        message = event if isinstance(getattr(event, "message", None), (str, type(None))) else event.message
         tokens = self._args(event).split()
         try:
             reply = await message.get_reply_message()

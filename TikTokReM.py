@@ -3,7 +3,7 @@
 
 # name: TikTok
 # author: @ReMMods && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Скачивание видео и аудио с TikTok по ссылке (нативный порт под MCUB)
 """
 TikTok — нативный MCUB-fork порт модуля скачивания с TikTok.
@@ -50,7 +50,7 @@ _TIKTOK_URL_RE = re.compile(r"https?://(?:vt\.|vm\.|www\.)?tiktok\.com/\S+")
 
 class TikTokMod(ModuleBase):
     name = "TikTok"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@ReMMods && ported to mcub by @rootslop"
     description = {
         "ru": "Модуль для скачивания видео и аудио с ТТ по ссылке (без yt-dlp)",
@@ -87,13 +87,16 @@ class TikTokMod(ModuleBase):
     def _args(event) -> str:
         raw = getattr(event, "raw_text", None)
         if not raw:
-            raw = getattr(getattr(event, "message", None), "raw_text", "") or ""
+            raw = (getattr(event, "raw_text", "") or getattr(getattr(event, "message", None), "raw_text", "")) or ""
         parts = str(raw).split(maxsplit=1)
         return parts[1].strip() if len(parts) > 1 else ""
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     async def _reply(self, event):
         try:

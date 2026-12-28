@@ -3,7 +3,7 @@
 
 # name: YtBotBypass
 # author: @remiuc && ported to mcub by @rootslop
-# version: 1.8.7
+# version: 1.8.8
 # description: Скачивание с YouTube через бота-посредника (нативный порт под MCUB)
 """
 YtBotBypass — нативный MCUB-fork порт скачивания через бота-посредника.
@@ -61,7 +61,7 @@ _EMOJI = {
 
 class YtBotBypassMod(ModuleBase):
     name = "YtBotBypass"
-    version = "1.8.7"
+    version = "1.8.8"
     author = "@remiuc && ported to mcub by @rootslop"
     description = {
         "ru": "Мощное скачивание через бота с безопасной авто-отпиской и умной очисткой",
@@ -102,13 +102,16 @@ class YtBotBypassMod(ModuleBase):
     def _args(event) -> str:
         raw = getattr(event, "raw_text", None)
         if not raw:
-            raw = getattr(getattr(event, "message", None), "raw_text", "") or ""
+            raw = (getattr(event, "raw_text", "") or getattr(getattr(event, "message", None), "raw_text", "")) or ""
         parts = str(raw).split(maxsplit=1)
         return parts[1].strip() if len(parts) > 1 else ""
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _bot_username(self) -> str:
         try:

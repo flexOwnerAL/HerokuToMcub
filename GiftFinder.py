@@ -2,7 +2,7 @@
 
 # name: GiftFinder
 # author: @SenkoGuardianModules && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Парсер пользователей с NFT-подарками в чате (нативный порт под MCUB)
 """
 GiftFinder — нативный MCUB-fork порт модуля @SenkoGuardianModules.
@@ -174,7 +174,7 @@ def _load_tl() -> SimpleNamespace:
 
 class GiftFinder(ModuleBase):
     name = "GiftFinder"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@SenkoGuardianModules && ported to mcub by @rootslop"
     description = {
         "ru": "Парсер пользователей с NFT-подарками в чате",
@@ -230,7 +230,10 @@ class GiftFinder(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)
