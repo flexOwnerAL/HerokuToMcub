@@ -1,9 +1,10 @@
 # meta developer: @H_SunMods && ported to mcub by @rootslop
+# requires: pillow
 # meta banner: https://i.ibb.co/LdN9FXjc/logo.webp
 
 # name: EverlastingSummer
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.2.0
+# version: 1.3.0
 # description: Бесконечное лето: пролог и день первый визуальной новеллы с сохранениями (нативный порт под MCUB)
 """
 EverlastingSummer — нативный MCUB-fork порт модуля @H_SunMods.
@@ -71,9 +72,19 @@ _WAKE_GIF = ("https://raw.githubusercontent.com/SunnexGB/Heroku-Modules/main/"
              "Assets/Everlasting_Summer/images/1920/anim/anim_prolog1_off.gif")
 
 
-def _scene(name, url):
-    return {"type": "scene", "kind": "bg", "name": name,
+def _scene(name, url, sprites=None):
+    node = {"type": "scene", "kind": "bg", "name": name,
             "action": "load_asset", "raw_url": url}
+    if sprites:
+        node["sprites"] = sprites
+    return node
+
+
+def _spr(code, pose, clothes, face, x=0.5):
+    """Спрайт персонажа поверх фона, как в игре: тело+одежда+лицо."""
+    base = _ASSETS + f"sprites/normal/{code}/{code}_{pose}_"
+    return {"layers": [base + "body.png", base + clothes + ".png",
+                       base + face + ".png"], "x": x}
 
 
 def _narr(text):
@@ -136,7 +147,7 @@ DAY1_NODES = [
     _label("day1_start"),
     _scene("day1_wake_gif", _WAKE_GIF),
     _narr("<i>День первый.</i>"),
-    _scene("int_bus_people_day", _ASSETS + "bg/int_bus_people_day.jpg"),
+    _scene("int_bus", _ASSETS + "bg/int_bus.jpg"),
     _narr("Прихожу в себя в автобусе. Тот же маршрут, то же сиденье у окна — но за стеклом не снег и не серый город, а яркое лето: зелень, пыль, солнце."),
     _narr("Автобус другой. Вместо привычного городского — старый междугородний Икарус, пустой и гулкий. Пассажиров нет, водителя не видно."),
     _narr("Первая мысль — проспал остановку. Вторая — что-то куда хуже: телефон показывает полное отсутствие сети, а время будто остановилось."),
@@ -144,7 +155,8 @@ DAY1_NODES = [
     _scene("ext_bus", _ASSETS + "bg/ext_bus.jpg"),
     _narr("Делаю короткую пробежку вдоль дороги, будто от этого что-то изменится. Не меняется ничего: лето, тишина и автобус, который уже не кажется обычным транспортом."),
     _narr("Строю теории одну глупее другой: сон, розыгрыш, съёмки фильма, параллельный мир. Ни одна не объясняет, почему на мне зимняя одежда, а вокруг — июль."),
-    _scene("ext_camp_entrance_day", _ASSETS + "bg/ext_camp_entrance_day.jpg"),
+    _scene("ext_camp_entrance_day", _ASSETS + "bg/ext_camp_entrance_day.jpg",
+           [_spr("sl", 1, "pioneer", "smile", 0.5)]),
     _narr("Автобус высадил меня у ворот лагеря. Над входом — название «Совёнок», по бокам статуи пионеров. Место выглядит как картинка из чужого детства."),
     _narr("Из ворот выходит светловолосая девушка в пионерской форме: белая рубашка, галстук, две длинные косы. Она смотрит на меня без удивления, будто ждала."),
     _dlg("Девушка", "Привет. Ты только что приехал?"),
@@ -158,12 +170,14 @@ DAY1_NODES = [
     _dlg("Девушка", "Ты, наверное, новенький. Иди к вожатой, Ольге Дмитриевне, она всё оформит."),
     _label("day1_gate_after"),
     _narr("Она объясняет дорогу и уходит по своим делам. Я остаюсь с мыслью, что здесь, похоже, устраивают историческую реконструкцию — слишком уж всё настоящее."),
-    _scene("ext_clubs_day", _ASSETS + "bg/ext_clubs_day.jpg"),
+    _scene("ext_clubs_day", _ASSETS + "bg/ext_clubs_day.jpg",
+           [_spr("un", 1, "pioneer", "shy", 0.5)]),
     _narr("Иду внутрь лагеря. Возле здания кружков замечаю девушку с фиолетовыми волосами. Увидев меня, она заметно смущается и отводит взгляд."),
     _scene("d1_grasshopper", _ASSETS + "cg/d1_grasshopper.jpg"),
     _narr("Тут же подбегает маленькая рыжая девочка в красной футболке с надписью «СССР» — и суёт фиолетоволосой прямо под нос живого кузнечика."),
     _narr("Та вскрикивает и убегает. Рыжая довольна собой, подмигивает мне и тоже исчезает, будто ничего не произошло."),
-    _scene("ext_houses_day", _ASSETS + "bg/ext_houses_day.jpg"),
+    _scene("ext_houses_day", _ASSETS + "bg/ext_houses_day.jpg",
+           [_spr("dv", 2, "pioneer2", "grin", 0.5)]),
     _narr("Иду дальше мимо жилых домиков. Лагерь живёт обычной жизнью: смех, разговоры, кто-то куда-то спешит. Только я здесь лишний."),
     _narr("Вдруг — хлопок по плечу. Оборачиваюсь: рыжеволосая девушка, форма повязана на свой лад, взгляд с вызовом. От удивления я просто открываю рот."),
     _dlg("Рыжая", "Эй, новенький. Рот закрой, муха залетит. Мы ещё увидимся."),
@@ -171,23 +185,28 @@ DAY1_NODES = [
     _scene("ext_square_day", _ASSETS + "bg/ext_square_day.jpg"),
     _narr("Выхожу на площадь. В центре — памятник человеку в очках. На табличке фамилия: Генда. Такого деятеля я не помню, а ведь должен был бы."),
     _narr("Площадь, флагшток, домики по кругу. Всё как в советском пионерлагере из учебников — только я почему-то внутри этой картинки."),
-    _scene("ext_boathouse_day", _ASSETS + "bg/ext_boathouse_day.jpg"),
+    _scene("ext_boathouse_day", _ASSETS + "bg/ext_boathouse_day.jpg",
+           [_spr("sl", 1, "swim", "smile", 0.5)]),
     _narr("Сворачиваю с площади направо и попадаю на пристань. У воды — та самая светловолосая девушка с ворот, теперь в купальнике."),
     _dlg("Девушка", "Ты свернул не туда. Домик вожатой в другой стороне."),
     _narr("Она переодевается в форму и решает проводить меня сама. По дороге представляется: Славяна, но просит называть просто Славей."),
     _dlg("Славя", "Я помощница вожатой, так что если что — обращайся. Лагерь у нас хороший, освоишься."),
-    _scene("ext_path_day", _ASSETS + "bg/ext_path_day.jpg"),
+    _scene("ext_path_day", _ASSETS + "bg/ext_path_day.jpg",
+           [_spr("sl", 1, "pioneer", "serious", 0.35),
+            _spr("us", 1, "sport", "grin", 0.68)]),
     _narr("Идём обратно через площадь и мимо домиков. Славя рассказывает о лагере спокойно и буднично, будто взрослый человек в зимней одежде — норма."),
     _narr("По дороге видим погоню: рыжая девушка гонится за девочкой в футболке «СССР». Славя останавливает младшую и строго отчитывает."),
     _dlg("Славя", "Ульяна, опять ты за своё? Ольга Дмитриевна узнает — мало не покажется."),
     _narr("Так я узнаю имя маленькой рыжей: Ульяна. Она ничуть не раскаивается и убегает дальше."),
-    _scene("ext_house_of_mt_day", _ASSETS + "bg/ext_house_of_mt_day.jpg"),
+    _scene("ext_house_of_mt_day", _ASSETS + "bg/ext_house_of_mt_day.jpg",
+           [_spr("un", 2, "pioneer", "sad", 0.5)]),
     _narr("Домик вожатой окружён сиренью, у входа гамак. Изнутри слышно, как Ольга Дмитриевна отчитывает Ульяну за издевательства над Леной."),
     _narr("Имя я ослышиваюсь и на секунду принимаю Лену за Рену — героиню одного аниме. От этого становится ещё тревожнее."),
     _scene("d1_rena_sunset", _ASSETS + "cg/d1_rena_sunset.jpg"),
     _narr("На мгновение перед глазами — тёмный силуэт с чем-то в руке. Моргаю, и видение пропадает. Наверное, жара и нервы."),
     _narr("Из домика выходит Лена — та самая фиолетоволосая. Славя пытается её успокоить, но, заметив меня, Лена снова убегает."),
-    _scene("int_house_of_mt_day", _ASSETS + "bg/int_house_of_mt_day.jpg"),
+    _scene("int_house_of_mt_day", _ASSETS + "bg/int_house_of_mt_day.jpg",
+           [_spr("mt", 1, "pioneer", "smile", 0.5)]),
     _narr("Заходим внутрь. Вожатая Ольга Дмитриевна встречает меня так, будто ждала опоздавшего пионера, а не человека из другого времени."),
     _dlg("Ольга Дмитриевна", "Заходи, Семён. Ты на неделю опоздал к заезду, но ничего, наверстаешь."),
     _dlg("Семён", "А когда будет следующий автобус? Мне нужно обратно."),
@@ -196,12 +215,16 @@ DAY1_NODES = [
     _dlg("Ольга Дмитриевна", "С твоими родителями я полчаса назад по телефону разговаривала, в райцентре. Тебе туда нельзя, а письмо потом напишешь."),
     _narr("Родители, райцентр, телефон — всё звучит уверенно и совершенно не сходится с моей жизнью. Спорить бесполезно: мне выдают летнюю форму."),
     _narr("Зимнюю одежду и пальто оставляю в домике вожатой. Переодевшись, выхожу прогуляться по лагерю и подумать."),
-    _scene("ext_houses_day_again", _ASSETS + "bg/ext_houses_day.jpg"),
+    _scene("ext_houses_day_again", _ASSETS + "bg/ext_houses_day.jpg",
+           [_spr("el", 1, "pioneer", "smile", 0.5)]),
     _narr("У домиков меня окликает пионер в очках. Представляется Электроником, фамилия — Сыроежкин, и сразу берётся показывать лагерь."),
     _dlg("Электроник", "Ты новенький? Пошли, всё покажу. Тут не заблудишься, если знать места."),
-    _scene("ext_square_day_2", _ASSETS + "bg/ext_square_day.jpg"),
+    _scene("ext_square_day_2", _ASSETS + "bg/ext_square_day.jpg",
+           [_spr("el", 1, "pioneer", "normal", 0.35),
+            _spr("un", 1, "pioneer", "shy", 0.68)]),
     _narr("На площади Электроник представляет меня Лене. Она читает книгу и при разговоре снова смущается, но хотя бы не убегает."),
-    _scene("ext_dining_hall_near_day", _ASSETS + "bg/ext_dining_hall_near_day.jpg"),
+    _scene("ext_dining_hall_near_day", _ASSETS + "bg/ext_dining_hall_near_day.jpg",
+           [_spr("dv", 2, "pioneer2", "grin", 0.5)]),
     _narr("Дальше — столовая. Электроник показывает здание и заодно предупреждает о местной рыжей грозе."),
     _dlg("Электроник", "А это Алиса Двачевская. Только не вздумай называть её ДваЧе, она этого терпеть не может."),
     _narr("Разумеется, Алиса всё слышит. Та самая рыжая с хлопком по плечу. Она бросается за Электроником, и тот срывается с места."),
@@ -212,7 +235,8 @@ DAY1_NODES = [
     _label("day1_electronic_stay"),
     _narr("Остаюсь на месте. Алиса на секунду задерживает на мне взгляд — кажется, она оценила, что я не стал вмешиваться."),
     _label("day1_playground"),
-    _scene("ext_playground_day", _ASSETS + "bg/ext_playground_day.jpg"),
+    _scene("ext_playground_day", _ASSETS + "bg/ext_playground_day.jpg",
+           [_spr("us", 1, "sport", "laugh", 0.5)]),
     _narr("В любом случае дорога приводит на футбольное поле. Там Ульяна гоняет мяч и тут же предлагает мне сыграть."),
     _dlg("Ульяна", "Новенький, давай с нами! Нам как раз игрока не хватает."),
     _dlg("Семён", "Не могу, у меня формы подходящей нет."),
@@ -220,7 +244,8 @@ DAY1_NODES = [
     _scene("ext_square_sunset", _ASSETS + "bg/ext_square_sunset.jpg"),
     _narr("День клонится к вечеру. Сижу на площади и пытаюсь собрать в голове всё увиденное: лагерь, пионеры, Генда, райцентр. Картина не складывается."),
     _narr("Из динамика звучит сигнал к ужину. Ольга Дмитриевна ведёт меня в столовую и по дороге приказывает Алисе привести форму в порядок."),
-    _scene("int_dining_hall_people_day", _ASSETS + "bg/int_dining_hall_people_day.jpg"),
+    _scene("int_dining_hall_people_day", _ASSETS + "bg/int_dining_hall_people_day.jpg",
+           [_spr("us", 1, "pioneer", "grin", 0.5)]),
     _narr("В столовой шумно и пахнет едой. Меня сажают за стол рядом с Ульяной — и это, как выясняется, было ошибкой."),
     _narr("Пока я отвлекаюсь, Ульяна незаметно стаскивает с моей тарелки котлету. Смотрит невинно, будто так и было."),
     {"type": "route", "id": "day1_cutlet"},
@@ -244,10 +269,12 @@ DAY1_NODES = [
     _narr("Выхожу к автобусной остановке. Автобуса нет и, похоже, не будет. Сижу и смотрю на пустую дорогу до самой темноты."),
     _scene("ext_no_bus_sunset", _ASSETS + "bg/ext_no_bus_sunset.jpg"),
     _narr("Мысли крутятся по кругу: автобус 410, зима, лето, лагерь из снов. Ответов нет, а ночь уже близко."),
-    _scene("ext_square_night", _ASSETS + "bg/ext_square_night.jpg"),
+    _scene("ext_square_night", _ASSETS + "bg/ext_square_night.jpg",
+           [_spr("sl", 1, "pioneer", "smile", 0.5)]),
     _narr("Ночью на площади меня находит Славя. Она знает про испорченный ужин и предлагает поесть вместе: как помощница вожатой, у неё есть ключи от столовой."),
     _dlg("Славя", "Пошли, я тебя накормлю. Не спать же голодным в первый день."),
-    _scene("ext_dining_hall_away_night", _ASSETS + "bg/ext_dining_hall_away_night.jpg"),
+    _scene("ext_dining_hall_away_night", _ASSETS + "bg/ext_dining_hall_away_night.jpg",
+           [_spr("dv", 2, "pioneer2", "grin", 0.5)]),
     _narr("У запертой столовой встречаем Алису: она пытается вскрыть дверь, чтобы стащить булок с кефиром."),
     _dlg("Семён", "Сюда Славя идёт, с ключами."),
     _narr("Алиса мгновенно исчезает в темноте. Славе о попытке взлома я ничего не рассказываю."),
@@ -267,7 +294,8 @@ DAY1_NODES = [
     _label("day1_keys_leave"),
     _narr("Не трогаю ключи. Чужие вещи и чужие проблемы мне сегодня уже хватило."),
     _label("day1_after_keys"),
-    _scene("ext_square_night_2", _ASSETS + "bg/ext_square_night.jpg"),
+    _scene("ext_square_night_2", _ASSETS + "bg/ext_square_night.jpg",
+           [_spr("un", 1, "pioneer", "normal", 0.5)]),
     _narr("Посидев немного на ночной площади, собираюсь идти в домик вожатой. И тут замечаю Лену с книгой — роман «Унесённые ветром»."),
     {"type": "route", "id": "day1_book"},
     _label("day1_book_praise"),
@@ -279,15 +307,16 @@ DAY1_NODES = [
     _label("day1_sleep"),
     _scene("ext_house_of_mt_night", _ASSETS + "bg/ext_house_of_mt_night.jpg"),
     _narr("Возвращаюсь в домик вожатой поздно. Ольга Дмитриевна отмечает мой поздний визит и сообщает новость: жить я буду здесь, с ней."),
-    _scene("int_house_of_mt_night", _ASSETS + "bg/int_house_of_mt_night.jpg"),
+    _scene("int_house_of_mt_night", _ASSETS + "bg/int_house_of_mt_night.jpg",
+           [_spr("mt", 2, "pioneer", "angry", 0.5)]),
     _dlg("Семён", "Жить с тобой? А ты сама не против?"),
     _narr("Зря я сказал «ты». Вожатая устраивает скандал: пионеры должны уважать старших и обращаться на «вы»."),
     _narr("Мы с ней почти одного возраста, но здесь я — пионер, а она — вожатая. Принимаю условия и ложусь спать."),
-    _scene("int_bus_people_night", _ASSETS + "bg/int_bus_people_night.jpg"),
+    _scene("int_bus_night", _ASSETS + "bg/int_bus_night.jpg"),
     _narr("Во сне снова автобус 410. Потом — Ульяна в столовой, Славя на пристани, Лена на площади и Алиса на тропинке между домиками."),
-    _scene("d1_uv", _ASSETS + "cg/d1_uv.jpg"),
+    _scene("ext_square_night_dream", _ASSETS + "bg/ext_square_night.jpg",
+           [_spr("un", 1, "pioneer", "normal", 0.5)]),
     _narr("Лица и места первого дня кружатся, будто лагерь уже успел стать частью моей жизни. Или я — частью его."),
-    _scene("d1_uv_2", _ASSETS + "cg/d1_uv_2.jpg"),
     _narr("<i>Так заканчивается первый день. Завтра начнётся второй.</i>"),
     _scene("day1_end_gif", _WAKE_GIF),
     {"type": "chapter_end", "title": "День первый — конец"},
@@ -330,7 +359,7 @@ _UI = {
 
 class EverlastingSummer(ModuleBase):
     name = "EverlastingSummer"
-    version = "1.2.0"
+    version = "1.3.0"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Бесконечное лето: пролог и день первый визуальной новеллы с сохранениями",
@@ -559,7 +588,9 @@ class EverlastingSummer(ModuleBase):
         """Правка обычной inline-формы: подпись + кнопки + фото сцены."""
         buttons = self._buttons(rows)
         attempts: List[Dict[str, Any]] = []
-        if photo:
+        if photo and not str(photo).startswith("http"):
+            attempts.append({"file": photo})
+        elif photo:
             try:
                 from telethon.tl.types import (
                     InputMediaDocumentExternal, InputMediaPhotoExternal)
@@ -726,6 +757,49 @@ class EverlastingSummer(ModuleBase):
         u = (state_data.get("scene") or {}).get("raw_url")
         return u if isinstance(u, str) else None
 
+    async def _resolve_photo(self, state_data):
+        """Фон + спрайты персонажей одним кадром, как в игре.
+
+        Спрайты в ассетах послойные (тело/одежда/лицо), поэтому кадр
+        собирается через PIL и кэшируется в temp; без PIL или при
+        ошибке сети — просто фон по URL.
+        """
+        scene = state_data.get("scene") or {}
+        url = scene.get("raw_url")
+        sprites = scene.get("sprites")
+        if not url or not sprites:
+            return url if isinstance(url, str) else None
+        import hashlib
+        import os
+        import tempfile
+        key = hashlib.sha1(
+            json.dumps([url, sprites], sort_keys=True).encode()).hexdigest()
+        path = os.path.join(tempfile.gettempdir(), f"es_scene_{key}.jpg")
+        if os.path.exists(path):
+            return path
+        def build():
+            import io
+            from PIL import Image
+            def fetch(u):
+                req = Request(u, headers={"User-Agent": "Mozilla/5.0"})
+                with urlopen(req, timeout=60) as r:
+                    return Image.open(io.BytesIO(r.read()))
+            bg = fetch(url).convert("RGBA")
+            for spr in sprites:
+                for layer_url in spr.get("layers", []):
+                    im = fetch(layer_url).convert("RGBA")
+                    x = int(bg.width * float(spr.get("x", 0.5))) - im.width // 2
+                    layer = Image.new("RGBA", bg.size, (0, 0, 0, 0))
+                    layer.alpha_composite(im, (x, bg.height - im.height))
+                    bg.alpha_composite(layer)
+            bg.convert("RGB").save(path, quality=88)
+            return path
+        try:
+            return await asyncio.to_thread(build)
+        except Exception as e:
+            logger.warning("%s: scene composite failed: %s", self.name, e)
+            return url
+
     @staticmethod
     def wait_text(t: str):
         return [x.strip() for x in str(t).split("{w}") if x.strip()] or [str(t)]
@@ -772,7 +846,7 @@ class EverlastingSummer(ModuleBase):
                 state_data["ending"] = ending_name
                 await self.state_set(state_data)
                 await self.ui(call, _UI["end"].format(html.escape(str(ending_name))),
-                              self.menu_kb(), self.scene_photo(state_data),
+                              self.menu_kb(), await self._resolve_photo(state_data),
                               is_call=True)
                 return
 
@@ -787,7 +861,7 @@ class EverlastingSummer(ModuleBase):
                 await self.ui(
                     call,
                     _UI["end"].format(html.escape(str(node.get("title", "")))),
-                    self.menu_kb(), self.scene_photo(state_data), is_call=True)
+                    self.menu_kb(), await self._resolve_photo(state_data), is_call=True)
                 return
 
             if node_type == "label" and node.get("kind") != "opening":
@@ -797,7 +871,7 @@ class EverlastingSummer(ModuleBase):
                     await self.state_set(state_data)
                     await self.ui(
                         call, _UI["end"].format(html.escape(str(node.get("name")))),
-                        self.menu_kb(), self.scene_photo(state_data), is_call=True)
+                        self.menu_kb(), await self._resolve_photo(state_data), is_call=True)
                     return
                 state_data["idx"] = node_index + 1
                 continue
@@ -817,6 +891,7 @@ class EverlastingSummer(ModuleBase):
                     "action": node.get("action"),
                     "kind": node.get("kind"),
                     "name": node.get("name"),
+                    "sprites": node.get("sprites"),
                 }
                 state_data["idx"] = node_index + 1
                 next_node = (chapter_nodes[state_data["idx"]]
@@ -830,7 +905,7 @@ class EverlastingSummer(ModuleBase):
                     delay = max(0.0, delay)
                     await self.state_set(state_data)
                     await self.ui(call, _UI["cutscene_text"], None,
-                                  self.scene_photo(state_data), is_call=True)
+                                  await self._resolve_photo(state_data), is_call=True)
                     if delay > 0:
                         await asyncio.sleep(delay)
                     continue
@@ -847,7 +922,7 @@ class EverlastingSummer(ModuleBase):
                 state_data["mode"] = "play"
                 await self.state_set(state_data)
                 await self.ui(call, self.render_dialogs(state_data),
-                              self.start_kb(), self.scene_photo(state_data),
+                              self.start_kb(), await self._resolve_photo(state_data),
                               is_call=True)
                 return
 
@@ -859,7 +934,7 @@ class EverlastingSummer(ModuleBase):
                 state_data["mode"] = "play"
                 await self.state_set(state_data)
                 await self.ui(call, self._scenario_html(question), self.choice_kb(route_id),
-                              self.scene_photo(state_data), is_call=True)
+                              await self._resolve_photo(state_data), is_call=True)
                 return
 
             if node_type == "opening" or (
@@ -876,7 +951,7 @@ class EverlastingSummer(ModuleBase):
                 state_data["idx"] = node_index + 1
                 await self.state_set(state_data)
                 await self.ui(call, _UI["opening_title"], self.opening_kb(),
-                              self.scene_photo(state_data), is_call=True)
+                              await self._resolve_photo(state_data), is_call=True)
                 return
 
             state_data["idx"] = node_index + 1
@@ -923,7 +998,7 @@ class EverlastingSummer(ModuleBase):
                 state["pending"] = pending
                 await self.state_set(state)
                 await self.ui(call, self.render_dialogs(state), self.start_kb(),
-                              self.scene_photo(state), is_call=True)
+                              await self._resolve_photo(state), is_call=True)
                 return
             state["idx"] = state.get("idx", 0) + 1
             state["pending"] = None
@@ -1004,10 +1079,10 @@ class EverlastingSummer(ModuleBase):
                 question = ((self.routes_data or {}).get(route_id, {})
                             .get("question") or _UI["default_route_question"])
                 await self.ui(call, self._scenario_html(question), self.choice_kb(route_id),
-                              self.scene_photo(state), is_call=True)
+                              await self._resolve_photo(state), is_call=True)
                 return
             await self.ui(call, self.render_dialogs(state) or _UI["or_game"],
-                          self.start_kb(), self.scene_photo(state), is_call=True)
+                          self.start_kb(), await self._resolve_photo(state), is_call=True)
             return
         await self._cb_menu(call)
 
