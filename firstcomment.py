@@ -4,7 +4,7 @@
 
 # name: FirstComment
 # author: @ReMMods, @KaguraReMM, @remiuc && ported to mcub by @rootslop
-# version: 1.0.2
+# version: 1.0.3
 # description: Автокомментарии под постами в каналах (нативный порт под MCUB)
 """
 FirstComment — нативный MCUB-fork порт модуля автокомментариев.
@@ -30,7 +30,6 @@ import re
 import time
 from collections import deque
 from datetime import datetime
-from functools import wraps
 from typing import Any
 
 from telethon.errors import (
@@ -39,9 +38,8 @@ from telethon.errors import (
     FloodWaitError,
     MsgIdInvalidError,
     UserBannedInChannelError,
-    UserNotParticipantError,
 )
-from telethon.tl.functions.channels import GetFullChannelRequest, GetParticipantRequest
+from telethon.tl.functions.channels import GetFullChannelRequest
 from telethon.tl.functions.messages import GetDiscussionMessageRequest
 from telethon.tl.types import Channel, MessageEntityCustomEmoji
 from telethon.utils import get_peer_id
@@ -50,10 +48,6 @@ from core.lib.loader.module_base import ModuleBase, command, watcher
 from core.lib.loader.module_config import ConfigValue, ModuleConfig, String
 
 logger = logging.getLogger(__name__)
-
-SUB_CHANNEL = "ReMMods"
-SUB_CACHE_TTL = 120.0
-SUB_FAIL_TTL = 15.0
 
 # Премиум-эмодзи Material Expressive, реальные ID.
 _EMOJI_IDS = {
@@ -202,16 +196,6 @@ def _fmt_time(ts) -> str:
         return "ещё не отправлялось"
 
 
-def require_sub(func):
-    @wraps(func)
-    async def wrapper(self, event, *args, **kwargs):
-        if not await self._check_sub():
-            await self.edit(event, self._ui_texts()["no_sub"], as_html=True)
-            return
-        return await func(self, event, *args, **kwargs)
-    return wrapper
-
-
 _DEFAULT_TEXTS = [
     f"Первый! {_ce('send')}",
     f"Топ пост {_ce('sparkle')}",
@@ -221,7 +205,7 @@ _DEFAULT_TEXTS = [
 
 class FirstComment(ModuleBase):
     name = "FirstComment"
-    version = "1.0.2"
+    version = "1.0.3"
     author = "@ReMMods, @KaguraReMM, @remiuc && ported to mcub by @rootslop"
     description = {
         "ru": "Автокомментарии под постами в каналах (ускоренная версия)",
@@ -284,9 +268,6 @@ class FirstComment(ModuleBase):
         self.last_sent: dict[str, float] = {}
         self._seen_groups = deque(maxlen=128)
         self._commented_posts = deque(maxlen=256)
-        self._sub_ok = False
-        self._sub_check_until = 0.0
-        self._sub_lock = asyncio.Lock()
         self._me_id = None
         self._channel_set: set[str] = set()
         self._linked_to_channel: dict[str, str] = {}
@@ -308,11 +289,6 @@ class FirstComment(ModuleBase):
     def _ui_texts(self) -> dict:
         p = self._p()
         return {
-            "no_sub": (
-                f"{EMOJI['warning']} <b>Для использования модуля нужна обязательная "
-                f"подписка на канал разработчика!</b>\n"
-                f"{EMOJI['link']} Подпишись: https://t.me/{SUB_CHANNEL}"
-            ),
             "enabled": f"{EMOJI['check']} <b>Автокомментарии включены.</b>",
             "disabled": f"{EMOJI['shield']} <b>Автокомментарии выключены.</b>",
             "added": f"{EMOJI['check']} <b>Канал {{}} добавлен.</b>",
@@ -336,7 +312,6 @@ class FirstComment(ModuleBase):
             ),
             "help": (
                 f"{EMOJI['send']} <b>Инструкция FirstComment</b>\n\n"
-                f"{EMOJI['link']} <b>Обязательная подписка:</b> https://t.me/{SUB_CHANNEL}\n\n"
                 f"{EMOJI['search']} <b>Каналы:</b>\n"
                 f"• <code>{p}fcadd @chan / id</code> — добавить канал\n"
                 f"• <code>{p}fcdel</code> — панель удаления каналов\n"
@@ -453,7 +428,6 @@ class FirstComment(ModuleBase):
         self._channel_set = {_bare_id(c) for c in self.channels}
 
     async def _warm_up(self) -> None:
-        await self._check_sub()
         for cid in list(self.channels):
             await self._resolve_linked_chat(cid)
 
@@ -469,35 +443,6 @@ class FirstComment(ModuleBase):
                 self._channel_to_linked[bare_ch] = bare_linked
         except Exception as e:
             logger.debug("FirstComment linked chat resolve for %s: %s", cid, e)
-
-    async def _check_sub(self, force: bool = False) -> bool:
-        now = time.monotonic()
-        if not force and now < self._sub_check_until:
-            return self._sub_ok
-        async with self._sub_lock:
-            now = time.monotonic()
-            if not force and now < self._sub_check_until:
-                return self._sub_ok
-            try:
-                me_id = self._me_id or (await self.client.get_me()).id
-                self._me_id = me_id
-                await self.client(GetParticipantRequest(SUB_CHANNEL, me_id))
-                self._sub_ok = True
-                self._sub_check_until = now + SUB_CACHE_TTL
-                return True
-            except UserNotParticipantError:
-                self._sub_ok = False
-                self._sub_check_until = now + SUB_FAIL_TTL
-                return False
-            except FloodWaitError as e:
-                self._sub_ok = False
-                self._sub_check_until = now + min(float(e.seconds), 60.0)
-                return False
-            except Exception as e:
-                logger.warning("FirstComment sub check failed: %s", e)
-                self._sub_ok = False
-                self._sub_check_until = now + SUB_FAIL_TTL
-                return False
 
     # ---------- channels ----------
     def _save_meta(self, cid: int, ent) -> dict:
@@ -643,9 +588,6 @@ class FirstComment(ModuleBase):
             pass
 
     async def _cb_del(self, call, cid: int) -> None:
-        if not await self._check_sub():
-            await self._cb_answer(call, f"Подпишись на @{SUB_CHANNEL}!", alert=True)
-            return
         label = await self._channel_display(cid)
         self._remove_channel_data(cid)
         await self._cb_answer(call, "Канал удалён")
@@ -662,9 +604,6 @@ class FirstComment(ModuleBase):
         await self._refresh_panel(call, await self._del_panel_text(removed))
 
     async def _cb_close(self, call) -> None:
-        if not await self._check_sub():
-            await self._cb_answer(call, f"Подпишись на @{SUB_CHANNEL}!", alert=True)
-            return
         await self._cb_answer(call)
         try:
             await call.delete()
@@ -674,13 +613,11 @@ class FirstComment(ModuleBase):
     # ---------- commands ----------
     @command("fchelp", doc_ru="Инструкция по использованию модуля",
              doc_en="How to use the module")
-    @require_sub
     async def cmd_fchelp(self, event) -> None:
         await self.edit(event, self._ui_texts()["help"], as_html=True)
 
     @command("fctoggle", doc_ru="Вкл/выкл автокомментирование",
              doc_en="Enable/disable auto-comments")
-    @require_sub
     async def cmd_fctoggle(self, event) -> None:
         self.active = not self.active
         await self._save_state()
@@ -690,7 +627,6 @@ class FirstComment(ModuleBase):
 
     @command("fcadd", doc_ru="<@username/id> — добавить канал",
              doc_en="<@username/id> — add a channel")
-    @require_sub
     async def cmd_fcadd(self, event) -> None:
         args = (self.args_raw(event) or "").strip()
         if not args:
@@ -719,7 +655,6 @@ class FirstComment(ModuleBase):
 
     @command("fcdel", doc_ru="[<@username/id>] — панель удаления или удалить канал",
              doc_en="[<@username/id>] — removal panel or remove a channel")
-    @require_sub
     async def cmd_fcdel(self, event) -> None:
         args = (self.args_raw(event) or "").strip()
         if not args:
@@ -761,7 +696,6 @@ class FirstComment(ModuleBase):
 
     @command("fclist", doc_ru="Полная информация о каналах и текстах",
              doc_en="Full info about channels and texts")
-    @require_sub
     async def cmd_fclist(self, event) -> None:
         status = (f"{EMOJI['check']} Включено" if self.active
                   else f"{EMOJI['shield']} Выключено")
@@ -803,7 +737,6 @@ class FirstComment(ModuleBase):
 
     @command("fctext", doc_ru="<текст> — заменить общий пул на один текст",
              doc_en="<text> — replace the shared pool with one text")
-    @require_sub
     async def cmd_fctext(self, event) -> None:
         text = _extract_arg_with_emoji(getattr(event, "message", event))
         if not text:
@@ -815,7 +748,6 @@ class FirstComment(ModuleBase):
 
     @command("fcaddtext", doc_ru="<текст> — добавить текст в общий пул",
              doc_en="<text> — add a text to the shared pool")
-    @require_sub
     async def cmd_fcaddtext(self, event) -> None:
         text = _extract_arg_with_emoji(getattr(event, "message", event))
         if not text:
@@ -830,7 +762,6 @@ class FirstComment(ModuleBase):
 
     @command("fccleartexts", doc_ru="Очистить общие тексты",
              doc_en="Clear shared texts")
-    @require_sub
     async def cmd_fccleartexts(self, event) -> None:
         await self._set_texts([])
         await self.edit(event, self._ui_texts()["texts_cleared"], as_html=True)
@@ -838,7 +769,6 @@ class FirstComment(ModuleBase):
     @command("fcclearalltexts",
              doc_ru="Очистить вообще все тексты (общие и всех каналов)",
              doc_en="Clear all texts (shared and per-channel)")
-    @require_sub
     async def cmd_fcclearalltexts(self, event) -> None:
         await self._set_texts([])
         self.channel_texts = {}
@@ -847,7 +777,6 @@ class FirstComment(ModuleBase):
 
     @command("fcchaddtext", doc_ru="<@username/id> <текст> — добавить текст для канала",
              doc_en="<@username/id> <text> — add a text for a channel")
-    @require_sub
     async def cmd_fcchaddtext(self, event) -> None:
         parts = (self.args_raw(event) or "").split(maxsplit=1)
         if len(parts) < 2:
@@ -879,7 +808,6 @@ class FirstComment(ModuleBase):
 
     @command("fcchcleartexts", doc_ru="<@username/id> — очистить тексты канала",
              doc_en="<@username/id> — clear a channel's texts")
-    @require_sub
     async def cmd_fcchcleartexts(self, event) -> None:
         args = (self.args_raw(event) or "").strip()
         if not args:
@@ -900,7 +828,6 @@ class FirstComment(ModuleBase):
 
     @command("fcdelay", doc_ru="<сек> — задержка перед отправкой (0-60)",
              doc_en="<sec> — delay before sending (0-60)")
-    @require_sub
     async def cmd_fcdelay(self, event) -> None:
         args = (self.args_raw(event) or "").strip()
         try:
@@ -984,8 +911,6 @@ class FirstComment(ModuleBase):
                 if message.grouped_id in self._seen_groups:
                     return
                 self._seen_groups.append(message.grouped_id)
-            if not await self._check_sub():
-                return
             texts = self._get_texts_for_channel(expected_ch)
             if not texts:
                 return
@@ -1025,8 +950,6 @@ class FirstComment(ModuleBase):
             if message.grouped_id in self._seen_groups:
                 return
             self._seen_groups.append(message.grouped_id)
-        if not await self._check_sub():
-            return
         texts = self._get_texts_for_channel(bare_chat)
         if not texts:
             return
