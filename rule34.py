@@ -5,7 +5,7 @@
 
 # name: Rule34
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.2
+# version: 1.0.3
 # description: Поиск артов rule34 по тегам с листалкой (нативный порт под MCUB)
 """
 Rule34 — нативный MCUB-fork порт модуля @H_SunMods.
@@ -218,7 +218,7 @@ class _McubAdapter:
                 any(w in text or w in cb for w in (
                     "назад", "вернуться", "back", "return", "prev",
                     "next", "page")) or any(
-                    m in text for m in ("◀", "🔙", "«", "↩", "◄", "►", "⮜", "⮞"))
+                    m in text for m in ("назад", "back"))
                 or re.fullmatch(r"[\d\s/]+", text.strip())):
             return "link"
         return "primary"
@@ -375,7 +375,7 @@ import uuid
 
 class Rule34(_McubAdapter, ModuleBase):
     name = "Rule34"
-    version = "1.0.2"
+    version = "1.0.3"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Поиск артов rule34 по тегам с листалкой",
@@ -712,7 +712,7 @@ class Rule34(_McubAdapter, ModuleBase):
         return [
             [
                 {"text": "< Назад", "callback": self._cb_page, "args": (sid, -1)},
-                {"text": "🔗", "url": str(post["url"])},
+                {"text": "Ссылка", "url": str(post["url"])},
                 {"text": "Вперёд >", "callback": self._cb_page, "args": (sid, 1)},
             ],
             [{"text": self._s("close"), "callback": self._cb_close,
