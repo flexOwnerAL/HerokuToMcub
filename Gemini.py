@@ -5,7 +5,7 @@
 
 # name: Gemini
 # author: @SenkoGuardianModules && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Google Gemini / OpenRouter: чат с памятью, медиа, картинки, музыка, пресеты и авто-ответы (нативный порт под MCUB)
 """
 Gemini — нативный MCUB-fork порт модуля @SenkoGuardianModules (оригинал 6.5.0).
@@ -378,7 +378,7 @@ _TEXTS = {
 
 class Gemini(ModuleBase):
     name = "Gemini"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@SenkoGuardianModules && ported to mcub by @rootslop"
     description = {
         "ru": "Google Gemini / OpenRouter: чат с памятью, медиа, картинки, музыка, пресеты, авто-ответы",
@@ -659,7 +659,25 @@ class Gemini(ModuleBase):
 
     @staticmethod
     def _msg(event):
-        return getattr(event, "message", event)
+        # Telethon Message.message — это ТЕКСТ сообщения (str), а не вложенное
+        # сообщение. Раньше _msg возвращал строку, и cmd_g падал на
+        # status_msg.chat_id. Вложенное сообщение берём только если оно
+        # реально похоже на Message (есть edit/id), иначе сам event.
+        inner = getattr(event, "message", None)
+        if inner is not None and not isinstance(inner, str) \
+                and hasattr(inner, "edit") and hasattr(inner, "id"):
+            return inner
+        return event
+
+    async def _refresh_msg(self, msg):
+        """Перечитать сообщение; get_messages может вернуть список/None."""
+        try:
+            fresh = await self.client.get_messages(msg.chat_id, ids=msg.id)
+        except Exception:
+            return msg
+        if isinstance(fresh, (list, tuple)):
+            fresh = fresh[0] if fresh else None
+        return fresh if fresh is not None and hasattr(fresh, "edit") else msg
 
     def _args_raw(self, event) -> str:
         raw = getattr(event, "raw_text", None)
@@ -788,7 +806,17 @@ class Gemini(ModuleBase):
     async def _answer_text(self, event, text: str):
         message = self._msg(event)
         try:
-            await message.edit(text, parse_mode="html", link_preview=False)
+            edited = await message.edit(text, parse_mode="html", link_preview=False)
+            if edited is not None and hasattr(edited, "edit"):
+                try:
+                    edited.text = text
+                except Exception:
+                    pass
+                return edited
+            try:
+                message.text = text
+            except Exception:
+                pass
             return message
         except Exception as e:
             if "MessageNotModified" in type(e).__name__:
@@ -1608,7 +1636,7 @@ class Gemini(ModuleBase):
             text_to_check += " " + reply.text
         if re.search(r'https?://\S+', text_to_check): use_url_context = True
         status_msg = await self._utils_answer(message, self._t("processing"))
-        status_msg = await self.client.get_messages(status_msg.chat_id, ids=status_msg.id)
+        status_msg = await self._refresh_msg(status_msg)
         parts, warnings = await self._prepare_parts(message, custom_text=clean_args)
         if warnings and status_msg:
             try: await status_msg.edit(f"{status_msg.text}\n\n" + "\n".join(warnings))
@@ -1629,7 +1657,7 @@ class Gemini(ModuleBase):
         if not clean_args and not await message.get_reply_message():
             return await self._utils_answer(message, self._t("gask_no_prompt"))
         status_msg = await self._utils_answer(message, self._t("processing"))
-        status_msg = await self.client.get_messages(status_msg.chat_id, ids=status_msg.id)
+        status_msg = await self._refresh_msg(status_msg)
         parts, warnings = await self._prepare_parts(message, custom_text=clean_args)
         if warnings and status_msg:
             try: await status_msg.edit(f"{status_msg.text}\n\n" + "\n".join(warnings))
@@ -2527,10 +2555,10 @@ class Gemini(ModuleBase):
         if not hasattr(message, 'chat_id'): return
         cid = self._chat_id(message)
         if cid not in self.impersonation_chats: return
-        if message.is_private and not self._cfg_bool("gauto_in_pm", False): return
-        if message.out or (isinstance(message.from_id, tg_types.PeerUser) and message.from_id.user_id == (self.me.id if self.me else 0)): return
+        if getattr(message,'is_private',False) and not self._cfg_bool("gauto_in_pm", False): return
+        if getattr(message,'out',False) or (isinstance(getattr(message,'from_id',None), getattr(tg_types,'PeerUser',())) and message.from_id.user_id == (self.me.id if self.me else 0)): return
         sender = await message.get_sender()
-        if isinstance(sender, tg_types.User) and sender.bot: return
+        if isinstance(sender, getattr(tg_types,'User',())) and getattr(sender,'bot',False): return
         if random.random() > self._cfg_float("impersonation_reply_chance", 0.25): return
         parts, warnings = await self._prepare_parts(message, custom_text=getattr(message, 'raw_text', '') or '')
         if warnings: logger.warning(f"Gauto warn: {warnings}")
