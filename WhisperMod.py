@@ -6,7 +6,7 @@
 
 # name: WhisperMod
 # author: @nercymods & @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Транскрибация через OpenAI и Groq Whisper (нативный порт под MCUB)
 """
 WhisperMod — нативный MCUB-fork порт транскрибации Whisper.
@@ -569,7 +569,7 @@ _apply_premium(_UI_RU, _UI_EN)
 
 class WhisperMod(ModuleBase):
     name = "WhisperMod"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@nercymods & @Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Транскрибация через OpenAI и Groq Whisper: ротация ключей, модели и лимиты из API",
@@ -848,13 +848,46 @@ class WhisperMod(ModuleBase):
     def _rich_available(self) -> bool:
         return getattr(getattr(self, "subinline", None), "rich_form", None) is not None
 
-    def _rich_button(self, label: str, callback, args: tuple = ()) -> str:
+    @staticmethod
+    def _button_style(label, callback, style=None) -> str:
+        """Style rich-кнопки MCUB: primary/success/danger/link."""
+        if style in ("primary", "success", "danger", "link"):
+            return style
+        text = str(label or "").lower()
+        cb = getattr(callback, "__name__", "").lower()
+        if "noop" in cb:
+            return "link"
+        if any(w in text or w in cb for w in (
+                "удалить", "закрыть", "сброс", "заново", "остановить",
+                "очистить", "блокир", "отмена", "delete", "close",
+                "reset", "restart", "stop", "clear", "block", "ban",
+                "cancel", "remove")) or any(
+                m in text for m in ("🗑", "✖", "🚫")):
+            return "danger"
+        if "✅" in text or any(w in text or w in cb for w in (
+                "играть", "продолжить", "подтверд", "сохранить",
+                "применить", "включить", "play", "continue", "confirm",
+                "save", "apply", "enable")):
+            return "success"
+        if "❌" in text and any(w in cb for w in ("toggle", "set_name")):
+            return "link"
+        if "move" not in cb and (
+                any(w in text or w in cb for w in (
+                    "назад", "вернуться", "back", "return", "prev",
+                    "next", "page")) or any(
+                    m in text for m in ("◀", "🔙", "«", "↩"))
+                or re.fullmatch(r"[\d\s/]+", text.strip())):
+            return "link"
+        return "primary"
+
+    def _rich_button(self, label: str, callback, args: tuple = (),
+                     style: str | None = None) -> str:
         label = _TAG_RE.sub("", str(label)).strip() or "•"
-        kwargs = {"args": tuple(args or ()), "ttl": 3600, "html_tag": True}
-        if self._me_id:
+        kwargs = {"args": tuple(args or ()), "ttl": 3600,
+                  "html_tag": True,
+                  "style": self._button_style(label, callback, style)}
+        if getattr(self, "_me_id", None):
             kwargs["allow_user"] = self._me_id
-        if any(mark in label for mark in ("🗑", "✖", "Закрыть", "Close", "Удалить", "Delete")):
-            kwargs["style"] = "danger"
         try:
             return self.Button.rich.inline(label, callback, **kwargs)
         except Exception:
@@ -862,7 +895,7 @@ class WhisperMod(ModuleBase):
             try:
                 return self.Button.rich.inline(label, callback, **kwargs)
             except Exception:
-                return f"<tg-badge>{html.escape(label)}</tg-badge>"
+                return f"<tg-badge>{html.escape(str(label))}</tg-badge>"
 
     def _rich_html(self, text: str, markup=None) -> str:
         body = str(text or "").replace(
@@ -886,13 +919,15 @@ class WhisperMod(ModuleBase):
                 label = str(btn.get("text") or "•")
                 if btn.get("url"):
                     buttons.append(
-                        f'<a href="{html.escape(str(btn["url"]), quote=True)}">'
-                        f'{html.escape(_TAG_RE.sub("", label))}</a>')
+                        f'<tg-button type="url" style="primary" '
+                        f'url="{html.escape(str(btn["url"]), quote=True)}">'
+                        f'{html.escape(_TAG_RE.sub("", label))}</tg-button>')
                 elif btn.get("action") == "close":
                     buttons.append(self._rich_button(label, self._cb_close_rich))
                 elif btn.get("callback") is not None:
                     buttons.append(self._rich_button(
-                        label, btn["callback"], tuple(btn.get("args") or ())))
+                        label, btn["callback"], tuple(btn.get("args") or ()),
+                        style=btn.get("style")))
                 else:
                     buttons.append(
                         f"<tg-badge>{html.escape(_TAG_RE.sub('', label))}</tg-badge>")

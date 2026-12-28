@@ -5,7 +5,7 @@
 
 # name: TopMess
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 2.0.0
+# version: 2.0.1
 # description: Топ пользователей чата по количеству сообщений с графиком (нативный порт под MCUB)
 """
 TopMess — нативный MCUB-fork порт модуля топа сообщений.
@@ -128,7 +128,7 @@ TIME_RE = re.compile(r"^(\d+)([hdwmyчднмг])$", re.IGNORECASE)
 
 class TopMess(ModuleBase):
     name = "TopMess"
-    version = "2.0.0"
+    version = "2.0.1"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Топ пользователей чата по количеству сообщений с графиком",
@@ -422,13 +422,45 @@ class TopMess(ModuleBase):
         return None
 
     # ---------- rich menu (как FirstComment) ----------
+    @staticmethod
+    def _button_style(label, callback, style=None) -> str:
+        """Style rich-кнопки MCUB: primary/success/danger/link."""
+        if style in ("primary", "success", "danger", "link"):
+            return style
+        text = str(label or "").lower()
+        cb = getattr(callback, "__name__", "").lower()
+        if "noop" in cb:
+            return "link"
+        if any(w in text or w in cb for w in (
+                "удалить", "закрыть", "сброс", "заново", "остановить",
+                "очистить", "блокир", "отмена", "delete", "close",
+                "reset", "restart", "stop", "clear", "block", "ban",
+                "cancel", "remove")) or any(
+                m in text for m in ("🗑", "✖", "🚫")):
+            return "danger"
+        if "✅" in text or any(w in text or w in cb for w in (
+                "играть", "продолжить", "подтверд", "сохранить",
+                "применить", "включить", "play", "continue", "confirm",
+                "save", "apply", "enable")):
+            return "success"
+        if "❌" in text and any(w in cb for w in ("toggle", "set_name")):
+            return "link"
+        if "move" not in cb and (
+                any(w in text or w in cb for w in (
+                    "назад", "вернуться", "back", "return", "prev",
+                    "next", "page")) or any(
+                    m in text for m in ("◀", "🔙", "«", "↩"))
+                or re.fullmatch(r"[\d\s/]+", text.strip())):
+            return "link"
+        return "primary"
+
     def _rich_button(self, label: str, callback, args: tuple = (),
                      style: str | None = None) -> str:
-        kwargs: dict[str, Any] = {"args": args, "ttl": 86400, "html_tag": True}
-        if self._me_id:
+        kwargs = {"args": tuple(args or ()), "ttl": 86400,
+                  "html_tag": True,
+                  "style": self._button_style(label, callback, style)}
+        if getattr(self, "_me_id", None):
             kwargs["allow_user"] = self._me_id
-        if style:
-            kwargs["style"] = style
         try:
             return self.Button.rich.inline(label, callback, **kwargs)
         except Exception:
@@ -436,7 +468,7 @@ class TopMess(ModuleBase):
             try:
                 return self.Button.rich.inline(label, callback, **kwargs)
             except Exception:
-                return f"<tg-badge>{html.escape(label)}</tg-badge>"
+                return f"<tg-badge>{html.escape(str(label))}</tg-badge>"
 
     @staticmethod
     async def _cb_answer(call, text: str = "", alert: bool = False) -> None:

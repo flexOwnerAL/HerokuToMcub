@@ -4,7 +4,7 @@
 
 # name: LinkTools
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 3.0.0
+# version: 3.0.1
 # description: Сокращение URL, трассировка редиректов, чистка трекеров, QR-коды (нативный порт под MCUB)
 # License: MIT - You can modify this file but must keep author credit
 """
@@ -769,7 +769,7 @@ class _RichCall:
 
 class LinkTools(ModuleBase):
     name = "LinkTools"
-    version = "3.0.0"
+    version = "3.0.1"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Сокращение URL, трассировка редиректов, чистка трекеров, QR-коды",
@@ -984,14 +984,53 @@ class LinkTools(ModuleBase):
         await super().on_unload()
 
     # ---------- rich forms (карточки с кнопками) ----------
-    def _rich_button(self, label: str, callback, args: tuple = ()) -> str:
-        kwargs: Dict[str, Any] = {"args": args, "ttl": 3600, "html_tag": True}
-        if self._me_id:
+    @staticmethod
+    def _button_style(label, callback, style=None) -> str:
+        """Style rich-кнопки MCUB: primary/success/danger/link."""
+        if style in ("primary", "success", "danger", "link"):
+            return style
+        text = str(label or "").lower()
+        cb = getattr(callback, "__name__", "").lower()
+        if "noop" in cb:
+            return "link"
+        if any(w in text or w in cb for w in (
+                "удалить", "закрыть", "сброс", "заново", "остановить",
+                "очистить", "блокир", "отмена", "delete", "close",
+                "reset", "restart", "stop", "clear", "block", "ban",
+                "cancel", "remove")) or any(
+                m in text for m in ("🗑", "✖", "🚫")):
+            return "danger"
+        if "✅" in text or any(w in text or w in cb for w in (
+                "играть", "продолжить", "подтверд", "сохранить",
+                "применить", "включить", "play", "continue", "confirm",
+                "save", "apply", "enable")):
+            return "success"
+        if "❌" in text and any(w in cb for w in ("toggle", "set_name")):
+            return "link"
+        if "move" not in cb and (
+                any(w in text or w in cb for w in (
+                    "назад", "вернуться", "back", "return", "prev",
+                    "next", "page")) or any(
+                    m in text for m in ("◀", "🔙", "«", "↩"))
+                or re.fullmatch(r"[\d\s/]+", text.strip())):
+            return "link"
+        return "primary"
+
+    def _rich_button(self, label: str, callback, args: tuple = (),
+                     style: str | None = None) -> str:
+        kwargs = {"args": tuple(args or ()), "ttl": 3600,
+                  "html_tag": True,
+                  "style": self._button_style(label, callback, style)}
+        if getattr(self, "_me_id", None):
             kwargs["allow_user"] = self._me_id
         try:
             return self.Button.rich.inline(label, callback, **kwargs)
         except Exception:
-            return f"<tg-badge>{html.escape(label)}</tg-badge>"
+            kwargs.pop("style", None)
+            try:
+                return self.Button.rich.inline(label, callback, **kwargs)
+            except Exception:
+                return f"<tg-badge>{html.escape(str(label))}</tg-badge>"
 
     def _markup_html(self, rows: Any) -> str:
         """Строки кнопок оригинала (dict) -> rich-HTML."""
@@ -1006,13 +1045,15 @@ class LinkTools(ModuleBase):
                 label = str(btn.get("text") or "")
                 if btn.get("url"):
                     cells.append(
-                        f'<a href="{html.escape(str(btn["url"]), quote=True)}">'
-                        f"{html.escape(label)}</a>")
+                        f'<tg-button type="url" style="primary" '
+                        f'url="{html.escape(str(btn["url"]), quote=True)}">'
+                        f"{html.escape(label)}</tg-button>")
                 elif btn.get("action") == "close":
                     cells.append(self._rich_button(label, self._cb_close))
                 elif btn.get("callback") is not None:
                     cells.append(self._rich_button(
-                        label, btn["callback"], tuple(btn.get("args") or ())))
+                        label, btn["callback"], tuple(btn.get("args") or ()),
+                        style=btn.get("style")))
             if cells:
                 parts.append(f"<p>{' '.join(cells)}</p>")
         return "".join(parts)

@@ -5,7 +5,7 @@
 
 # name: Steam
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Профили, игры, цены, маркет и серверы Steam (нативный порт под MCUB)
 """
 Steam — нативный MCUB-fork порт информационно-аналитического
@@ -673,7 +673,7 @@ class Steam(ModuleBase):
     """Информационно-аналитический модуль для взаимодействия с сервисами и протоколами Steam."""
 
     name = "Steam"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Информационно-аналитический модуль для взаимодействия с сервисами и протоколами Steam",
@@ -865,13 +865,45 @@ class Steam(ModuleBase):
         with contextlib.suppress(Exception):
             await call.delete()
 
+    @staticmethod
+    def _button_style(label, callback, style=None) -> str:
+        """Style rich-кнопки MCUB: primary/success/danger/link."""
+        if style in ("primary", "success", "danger", "link"):
+            return style
+        text = str(label or "").lower()
+        cb = getattr(callback, "__name__", "").lower()
+        if "noop" in cb:
+            return "link"
+        if any(w in text or w in cb for w in (
+                "удалить", "закрыть", "сброс", "заново", "остановить",
+                "очистить", "блокир", "отмена", "delete", "close",
+                "reset", "restart", "stop", "clear", "block", "ban",
+                "cancel", "remove")) or any(
+                m in text for m in ("🗑", "✖", "🚫")):
+            return "danger"
+        if "✅" in text or any(w in text or w in cb for w in (
+                "играть", "продолжить", "подтверд", "сохранить",
+                "применить", "включить", "play", "continue", "confirm",
+                "save", "apply", "enable")):
+            return "success"
+        if "❌" in text and any(w in cb for w in ("toggle", "set_name")):
+            return "link"
+        if "move" not in cb and (
+                any(w in text or w in cb for w in (
+                    "назад", "вернуться", "back", "return", "prev",
+                    "next", "page")) or any(
+                    m in text for m in ("◀", "🔙", "«", "↩"))
+                or re.fullmatch(r"[\d\s/]+", text.strip())):
+            return "link"
+        return "primary"
+
     def _rich_button(self, label: str, callback, args: tuple = (),
                      style: str | None = None) -> str:
-        kwargs: dict[str, Any] = {"args": args, "ttl": 86400, "html_tag": True}
-        if self._me_id:
+        kwargs = {"args": tuple(args or ()), "ttl": 86400,
+                  "html_tag": True,
+                  "style": self._button_style(label, callback, style)}
+        if getattr(self, "_me_id", None):
             kwargs["allow_user"] = self._me_id
-        if style:
-            kwargs["style"] = style
         try:
             return self.Button.rich.inline(label, callback, **kwargs)
         except Exception:
@@ -879,7 +911,7 @@ class Steam(ModuleBase):
             try:
                 return self.Button.rich.inline(label, callback, **kwargs)
             except Exception:
-                return f"<tg-badge>{html.escape(label)}</tg-badge>"
+                return f"<tg-badge>{html.escape(str(label))}</tg-badge>"
 
     def _button_html(self, btn: dict) -> str:
         label = html.unescape(
@@ -887,8 +919,9 @@ class Steam(ModuleBase):
         if btn.get("url"):
             url = self._validate_url(str(btn["url"]))
             if url:
-                return (f'<a href="{html.escape(url, quote=True)}">'
-                        f"{html.escape(label)}</a>")
+                return (f'<tg-button type="url" style="primary" '
+                        f'url="{html.escape(url, quote=True)}">'
+                        f"{html.escape(label)}</tg-button>")
             return html.escape(label)
         if btn.get("action") == "close":
             return self._rich_button(
@@ -896,7 +929,8 @@ class Steam(ModuleBase):
         callback = btn.get("callback")
         if callable(callback):
             return self._rich_button(
-                label, callback, tuple(btn.get("args") or ()))
+                label, callback, tuple(btn.get("args") or ()),
+                style=btn.get("style"))
         return html.escape(label)
 
     def _to_rich(self, text: str, reply_markup=None,

@@ -3,7 +3,7 @@
 
 # name: Compliments
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 4.0.0
+# version: 4.0.1
 # description: Инлайн-комплименты для девушек (нативный порт под MCUB)
 """
 Compliments — нативный MCUB-fork порт модуля @Scp079Modules.
@@ -117,7 +117,7 @@ DEFAULT_COMPLIMENTS: List[str] = [
 
 class Compliments(ModuleBase):
     name = "Compliments"
-    version = "4.0.0"
+    version = "4.0.1"
     author = "@Scp079Modules && ported to mcub by @rootslop"
     description = {
         "ru": "Инлайн-комплименты для девушек",
@@ -335,14 +335,53 @@ class Compliments(ModuleBase):
             pass
 
     # ----- rich forms / buttons (как в FirstComment) -----
-    def _rich_button(self, label: str, callback, args: tuple = ()) -> str:
+    @staticmethod
+    def _button_style(label, callback, style=None) -> str:
+        """Style rich-кнопки MCUB: primary/success/danger/link."""
+        if style in ("primary", "success", "danger", "link"):
+            return style
+        text = str(label or "").lower()
+        cb = getattr(callback, "__name__", "").lower()
+        if "noop" in cb:
+            return "link"
+        if any(w in text or w in cb for w in (
+                "удалить", "закрыть", "сброс", "заново", "остановить",
+                "очистить", "блокир", "отмена", "delete", "close",
+                "reset", "restart", "stop", "clear", "block", "ban",
+                "cancel", "remove")) or any(
+                m in text for m in ("🗑", "✖", "🚫")):
+            return "danger"
+        if "✅" in text or any(w in text or w in cb for w in (
+                "играть", "продолжить", "подтверд", "сохранить",
+                "применить", "включить", "play", "continue", "confirm",
+                "save", "apply", "enable")):
+            return "success"
+        if "❌" in text and any(w in cb for w in ("toggle", "set_name")):
+            return "link"
+        if "move" not in cb and (
+                any(w in text or w in cb for w in (
+                    "назад", "вернуться", "back", "return", "prev",
+                    "next", "page")) or any(
+                    m in text for m in ("◀", "🔙", "«", "↩"))
+                or re.fullmatch(r"[\d\s/]+", text.strip())):
+            return "link"
+        return "primary"
+
+    def _rich_button(self, label: str, callback, args: tuple = (),
+                     style: str | None = None) -> str:
         # Без allow_user: кнопки этих модулей должны нажимать другие юзеры,
         # доступ проверяют сами callback-и по id нажавшего.
+        kwargs = {"args": tuple(args or ()), "ttl": 86400,
+                  "html_tag": True,
+                  "style": self._button_style(label, callback, style)}
         try:
-            return self.Button.rich.inline(
-                label, callback, args=args, ttl=86400, html_tag=True)
+            return self.Button.rich.inline(label, callback, **kwargs)
         except Exception:
-            return f"<tg-badge>{html.escape(str(label))}</tg-badge>"
+            kwargs.pop("style", None)
+            try:
+                return self.Button.rich.inline(label, callback, **kwargs)
+            except Exception:
+                return f"<tg-badge>{html.escape(str(label))}</tg-badge>"
 
     @staticmethod
     def _richify(text: str) -> str:
@@ -362,7 +401,8 @@ class Compliments(ModuleBase):
                 if isinstance(btn, dict):
                     buttons.append(self._rich_button(
                         btn.get("text", ""), btn.get("callback"),
-                        tuple(btn.get("args") or ())))
+                        tuple(btn.get("args") or ()),
+                        style=btn.get("style")))
                 else:
                     buttons.append(str(btn))
             if buttons:
