@@ -3,7 +3,7 @@
 
 # name: EverlastingSummer
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Бесконечное лето: пролог визуальной новеллы с сохранениями (нативный порт под MCUB)
 """
 EverlastingSummer — нативный MCUB-fork порт модуля @H_SunMods.
@@ -11,9 +11,9 @@ EverlastingSummer — нативный MCUB-fork порт модуля @H_SunMod
 Пролог «Бесконечного лета»: сценарий и маршруты грузятся с GitHub
 оригинала, диалоги листаются большой кнопкой «ДАЛЕЕ», выборы ведут по веткам,
 5 слотов сохранений (state/slots хранятся в db модуля).
-Картинка сцены встраивается в rich-форму через rich_media
-(<img src="tg://media?id=scene"/> + загрузка файла ботом MCUB,
-кэш по URL); если загрузка не удалась — ссылка «Сцена» над текстом.
+Как в оригинале: обычная inline-форма (subinline.form) — фото сцены
+обычным фото, текст подписью с HTML (parse_mode="html"), кнопки
+обычные inline (Button.inline). Никакого rich.
 
 Команды (префикс свой, динамический):
   bl — запустить пролог (меню игры)
@@ -101,7 +101,7 @@ _UI = {
 
 class EverlastingSummer(ModuleBase):
     name = "EverlastingSummer"
-    version = "1.0.1"
+    version = "1.0.2"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Бесконечное лето: пролог визуальной новеллы с сохранениями",
@@ -132,9 +132,6 @@ class EverlastingSummer(ModuleBase):
         self.label_index: Dict[str, Any] = {}
         self._state: Dict[str, Any] = self._default_state()
         self._slots: Dict[str, Any] = {}
-        # url сцены -> rich_files (InputRichFilePhoto), чтобы не
-        # перезагружать картинку на каждой реплике той же сцены.
-        self._scene_files: Dict[str, Any] = {}
 
     @staticmethod
     def _default_state() -> Dict[str, Any]:
@@ -286,76 +283,24 @@ class EverlastingSummer(ModuleBase):
             return "link"
         return "primary"
 
-    def _rich_button(self, label: str, callback, args: tuple = (),
-                     style: str | None = None) -> str:
-        kwargs = {"args": tuple(args or ()), "ttl": 86400,
-                  "html_tag": True,
-                  "style": self._button_style(label, callback, style)}
+    def _inline_button(self, btn: Dict[str, Any]):
+        """Обычная inline-кнопка, как в оригинале (reply_markup)."""
+        label = re.sub(r"<[^>]+>", "", str(btn.get("text", ""))).strip() or " "
+        kwargs = {"args": tuple(btn.get("args") or ()), "ttl": 86400,
+                  "allow_user": "all",
+                  "style": self._button_style(label, btn.get("callback"),
+                                              btn.get("style"))}
         try:
-            return self.Button.rich.inline(label, callback, **kwargs)
-        except Exception:
+            return self.Button.inline(label, btn.get("callback"), **kwargs)
+        except TypeError:
             kwargs.pop("style", None)
-            try:
-                return self.Button.rich.inline(label, callback, **kwargs)
-            except Exception:
-                return f"<tg-badge>{html.escape(str(label))}</tg-badge>"
+            return self.Button.inline(label, btn.get("callback"), **kwargs)
 
-    @staticmethod
-    def _richify(text: str) -> str:
-        text = _HREF_EMOJI_RE.sub(
-            lambda m: (f'<a href="tg://emoji?id={m.group(1)}">'
-                       f'<tg-emoji emoji-id="{m.group(1)}">{m.group(2)}'
-                       f'</tg-emoji></a>'),
-            str(text))
-        return text.replace("\n", "<br/>")
-
-    def _rich_html(self, text: str, rows=None, photo: bool = False) -> str:
-        parts = []
-        if photo:
-            parts.append('<img src="tg://media?id=scene"/>')
-        parts.append(f"<p>{self._richify(text)}</p>")
-        for row in rows or []:
-            buttons = []
-            for btn in row:
-                if isinstance(btn, dict):
-                    buttons.append(self._rich_button(
-                        btn.get("text", ""), btn.get("callback"),
-                        tuple(btn.get("args") or ()),
-                        style=btn.get("style")))
-                else:
-                    buttons.append(str(btn))
-            if buttons:
-                parts.append(f"<p>{' '.join(buttons)}</p>")
-        return "".join(parts)
-
-    async def _prepare_scene(self, rich_html: str, photo_url: str):
-        """(html, rich_files) с картинкой сцены или None.
-
-        Голый <img src="tg://photo?id=..."> без приложенного файла
-        Telegram не показывает: файл надо загрузить ботом MCUB и
-        передать в rich_files. Это делает InlineManager
-        (_normalize_rich_media_for_form: скачивает URL, грузит ботом,
-        переписывает tg://media -> tg://photo). Результат кэшируем
-        по URL и переиспользуем в правках формы.
-        """
-        cached = self._scene_files.get(photo_url)
-        if cached:
-            return (rich_html.replace("tg://media?id=scene",
-                                      "tg://photo?id=scene"), cached)
-        normalize = getattr(self.subinline,
-                            "_normalize_rich_media_for_form", None)
-        if normalize is None:
+    def _buttons(self, rows):
+        if not rows:
             return None
-        try:
-            html_out, files = await normalize(
-                {"scene": photo_url}, None, rich_text=rich_html)
-        except Exception as e:
-            logger.warning("%s: scene upload failed: %s", self.name, e)
-            return None
-        if not files:
-            return None
-        self._scene_files[photo_url] = files
-        return html_out, files
+        return [[self._inline_button(btn) if isinstance(btn, dict) else btn
+                 for btn in row] for row in rows]
 
     @staticmethod
     def _scene_link_text(text: str, photo_url) -> str:
@@ -364,35 +309,29 @@ class EverlastingSummer(ModuleBase):
         return (f'{EMOJI["link"]} <a href="'
                 f'{html.escape(str(photo_url), quote=True)}">Сцена</a>\n{text}')
 
+    @staticmethod
+    def _media_type(photo_url) -> str:
+        return "gif" if str(photo_url).lower().split("?")[0].endswith(".gif") else "photo"
+
     async def _send_form(self, event, text: str, rows=None,
                          ttl: int = 3600, photo=None) -> bool:
+        """Обычная inline-форма с фото, как utils.answer в оригинале."""
         chat_id = getattr(event, "chat_id", None) or getattr(
             self._msg(event), "chat_id", None)
-        rich_form = getattr(self.subinline, "rich_form", None)
-        if rich_form is not None and chat_id:
+        form = getattr(self.subinline, "form", None)
+        if form is not None and chat_id:
             attempts = []
             if photo:
-                prepared = await self._prepare_scene(
-                    self._rich_html(text, rows, photo=True), photo)
-                if prepared:
-                    attempts.append({"html": prepared[0],
-                                     "files": prepared[1]})
-                # Публичный путь rich_media, если приватного нет/упал.
-                attempts.append({
-                    "html": self._rich_html(text, rows, photo=True),
-                    "rich_media": {"scene": photo}})
-            attempts.append({
-                "html": self._rich_html(
-                    self._scene_link_text(text, photo), rows)})
-            for attempt in attempts:
+                attempts.append({"media": photo,
+                                 "media_type": self._media_type(photo)})
+            attempts.append({})
+            for extra in attempts:
                 try:
-                    kwargs = {"ttl": ttl}
-                    if attempt.get("files"):
-                        kwargs["files"] = attempt["files"]
-                    if attempt.get("rich_media"):
-                        kwargs["rich_media"] = attempt["rich_media"]
-                    success, _msg = await rich_form(
-                        chat_id, attempt["html"], **kwargs)
+                    success, _msg = await form(
+                        chat_id,
+                        text if extra else self._scene_link_text(text, photo),
+                        buttons=self._buttons(rows), ttl=ttl,
+                        parse_mode="html", **extra)
                     if success:
                         try:
                             await self._msg(event).delete()
@@ -400,49 +339,43 @@ class EverlastingSummer(ModuleBase):
                             pass
                         return True
                 except Exception as e:
-                    logger.warning("%s: rich form failed: %s", self.name, e)
-                    if photo:
-                        self._scene_files.pop(photo, None)
+                    logger.warning("%s: inline form failed: %s", self.name, e)
         await self._answer(event, self._scene_link_text(text, photo))
         return False
 
     async def _edit_call(self, call, text: str, rows=None,
                          photo=None) -> bool:
-        attempts = []
+        """Правка обычной inline-формы: подпись + кнопки + фото сцены."""
+        buttons = self._buttons(rows)
+        attempts: List[Dict[str, Any]] = []
         if photo:
-            prepared = await self._prepare_scene(
-                self._rich_html(text, rows, photo=True), photo)
-            if prepared:
-                attempts.append((prepared[0], prepared[1]))
-        attempts.append((
-            self._rich_html(self._scene_link_text(text, photo), rows), None))
-        for rich_html, files in attempts:
-            kwargs = {"html": rich_html}
-            if files:
-                kwargs["files"] = files
             try:
-                edit_rich = getattr(call, "edit_rich", None)
-                if edit_rich is not None:
-                    await edit_rich(**kwargs)
+                from telethon.tl.types import (
+                    InputMediaDocumentExternal, InputMediaPhotoExternal)
+                media_cls = (InputMediaDocumentExternal
+                             if self._media_type(photo) == "gif"
+                             else InputMediaPhotoExternal)
+                attempts.append({"media": media_cls(url=str(photo))})
+            except Exception:
+                pass
+            attempts.append({"file": photo})
+        attempts.append({})
+        targets = [call]
+        try:
+            from core.lib.types.inline_message import InlineMessage
+            targets.append(InlineMessage.from_event(call, kernel=self.kernel))
+        except Exception:
+            pass
+        for extra in attempts:
+            for target in targets:
+                try:
+                    await target.edit(text, buttons=buttons,
+                                      parse_mode="html", **extra)
                     return True
-            except Exception as e:
-                if "MessageNotModified" in type(e).__name__:
-                    return True
-                logger.warning("%s: panel edit failed: %s", self.name, e)
-            try:
-                from core.lib.types.inline_message import InlineMessage
-                await InlineMessage.from_event(
-                    call, kernel=self.kernel).edit_rich(**kwargs)
-                return True
-            except Exception as e:
-                if "MessageNotModified" in type(e).__name__:
-                    return True
-                logger.warning(
-                    "%s: panel edit fallback failed: %s", self.name, e)
-            if photo and files:
-                # Кэш мог протухнуть (file_reference) — следующий
-                # показ сцены загрузит картинку заново.
-                self._scene_files.pop(photo, None)
+                except Exception as e:
+                    if "MessageNotModified" in type(e).__name__:
+                        return True
+                    logger.warning("%s: form edit failed: %s", self.name, e)
         return False
 
     @staticmethod
@@ -511,61 +444,59 @@ class EverlastingSummer(ModuleBase):
 
     # ---------- UI ----------
     async def ui(self, target, text, kb=None, photo=None, is_call=False):
-        # Картинка сцены встраивается в rich-форму (rich_media);
-        # ссылка «Сцена» осталась только фолбэком внутри send/edit.
+        # Как в оригинале: обычное сообщение/inline-форма с фото и
+        # inline-кнопками, текст — HTML-подпись. Без rich.
         if is_call:
-            await self._edit_call(target, text, kb, photo=photo)
+            if await self._edit_call(target, text, kb, photo=photo):
+                return
+            await self._send_form(target, text, kb, ttl=86400, photo=photo)
         else:
             await self._send_form(target, text, kb, ttl=86400, photo=photo)
 
     def menu_kb(self):
         return [
-            [{"text": "▶️  НАЧАТЬ ПРОЛОГ  ▶️", "callback": self._cb_new_game,
+            [{"text": "Начать пролог", "callback": self._cb_new_game,
               "style": "success"}],
-            [{"text": "💾  Сохранения", "callback": self._cb_save_menu,
-              "args": ("load",), "style": "primary"}],
-            [{"text": "📜  Дисклеймер", "callback": self._cb_disclaimer,
-              "style": "link"}],
+            [{"text": "Сохранения", "callback": self._cb_save_menu,
+              "args": ("load",)}],
+            [{"text": "Дисклеймер", "callback": self._cb_disclaimer}],
         ]
 
     def start_kb(self):
-        # Одна большая кнопка на всю ширину — по маленькой стрелочке
-        # пальцем не попасть.
+        # Раскладка как в оригинале, только «➤» заменена большой
+        # кнопкой на всю ширину — по стрелочке пальцем не попасть.
         return [
             [{"text": "▶️▶️▶️   ДАЛЕЕ   ▶️▶️▶️",
               "callback": self._cb_next_step, "style": "success"}],
-            [{"text": "💾  Сохранить", "callback": self._cb_save_menu,
-              "args": ("save",), "style": "primary"},
-             {"text": "🏠  Меню", "callback": self._cb_menu,
-              "style": "link"}],
+            [{"text": "Сохранить", "callback": self._cb_save_menu,
+              "args": ("save",)}],
+            [{"text": "Меню", "callback": self._cb_menu}],
         ]
 
     def save_kb(self, mode: str):
         slots = self.slots_get()
-        buttons = []
+        row = []
         for i in range(1, 6):
-            occupied = str(i) in slots
-            buttons.append({
-                "text": f"{'✅' if occupied else '💾'}  Слот {i}",
-                "callback": self._cb_save_action, "args": (mode, i),
-                "style": "success" if occupied else "primary"})
-        return [buttons[:3], buttons[3:] + [
-            {"text": "⬅️  Назад", "callback": self._cb_back_from_saves,
-             "style": "link"}]]
+            btn = {"text": str(i), "callback": self._cb_save_action,
+                   "args": (mode, i)}
+            if str(i) in slots:
+                btn["style"] = "success"
+            row.append(btn)
+        return [row, [{"text": "Назад",
+                       "callback": self._cb_back_from_saves}]]
 
     def choice_kb(self, route_id: str):
         opts = (self.routes_data or {}).get(route_id, {}).get("options", {})
-        rows = [[{"text": f"👉  {txt}", "callback": self._cb_pick_option,
-                  "args": (route_id, i), "style": "primary"}]
+        rows = [[{"text": txt, "callback": self._cb_pick_option,
+                  "args": (route_id, i)}]
                 for i, txt in enumerate(opts.keys())]
-        rows.append([{"text": "💾  Сохранить", "callback": self._cb_save_menu,
-                      "args": ("save",), "style": "success"},
-                     {"text": "🏠  Меню", "callback": self._cb_menu,
-                      "style": "link"}])
+        rows.append([{"text": "Сохранить", "callback": self._cb_save_menu,
+                      "args": ("save",)}])
+        rows.append([{"text": "Меню", "callback": self._cb_menu}])
         return rows
 
     def opening_kb(self):
-        return [[{"text": f"⏭  {_UI['opening_next']}  ⏭",
+        return [[{"text": _UI["opening_next"],
                   "callback": self._cb_opening_done, "style": "success"}]]
 
     @staticmethod
@@ -589,6 +520,20 @@ class EverlastingSummer(ModuleBase):
     def wait_text(t: str):
         return [x.strip() for x in str(t).split("{w}") if x.strip()] or [str(t)]
 
+    @staticmethod
+    def _scenario_html(text: str) -> str:
+        """Текст сценария содержит HTML (<i>Этот</i> сон...).
+
+        В оригинале он уходит как есть и парсится (parse_mode=html).
+        Экранируем всё, затем возвращаем разрешённые теги, чтобы
+        <i>/<b> рендерились, а не показывались сырыми.
+        """
+        out = html.escape(str(text))
+        out = re.sub(r"&lt;(/?(?:i|b|u|s|code|pre|blockquote))&gt;",
+                     r"<\1>", out)
+        out = out.replace("&lt;br/&gt;", "<br/>").replace("&lt;br&gt;", "<br/>")
+        return out
+
     def render_dialogs(self, state_data):
         pending = state_data.get("pending") or {}
         if pending.get("type") == "dialogue":
@@ -596,10 +541,10 @@ class EverlastingSummer(ModuleBase):
                    or _UI["or_character"]).strip()
             txt = " ".join(pending.get("parts", [])[: pending.get("part", 1)])
             return (f"<b>{html.escape(who)}:</b>\n"
-                    f"<blockquote>{html.escape(txt)}</blockquote>")
+                    f"<blockquote>{self._scenario_html(txt)}</blockquote>")
         if pending.get("type") == "narration":
             txt = " ".join(pending.get("parts", [])[: pending.get("part", 1)])
-            return html.escape(txt)
+            return self._scenario_html(txt)
         return ""
 
     def is_ending_label(self, name: str):
@@ -692,7 +637,7 @@ class EverlastingSummer(ModuleBase):
                 state_data["pending"] = {"type": "route", "id": route_id}
                 state_data["mode"] = "play"
                 await self.state_set(state_data)
-                await self.ui(call, question, self.choice_kb(route_id),
+                await self.ui(call, self._scenario_html(question), self.choice_kb(route_id),
                               self.scene_photo(state_data), is_call=True)
                 return
 
@@ -726,8 +671,7 @@ class EverlastingSummer(ModuleBase):
 
     async def _cb_disclaimer(self, call):
         await self.ui(call, _UI["disclaimer"],
-                      [[{"text": "⬅️  Назад в меню", "callback": self._cb_menu,
-                         "style": "primary"}]],
+                      [[{"text": "Назад", "callback": self._cb_menu}]],
                       self.menu_image, is_call=True)
 
     async def _cb_new_game(self, call):
@@ -824,7 +768,7 @@ class EverlastingSummer(ModuleBase):
                 route_id = pending.get("id")
                 question = ((self.routes_data or {}).get(route_id, {})
                             .get("question") or _UI["default_route_question"])
-                await self.ui(call, question, self.choice_kb(route_id),
+                await self.ui(call, self._scenario_html(question), self.choice_kb(route_id),
                               self.scene_photo(state), is_call=True)
                 return
             await self.ui(call, self.render_dialogs(state) or _UI["or_game"],
@@ -841,15 +785,12 @@ class EverlastingSummer(ModuleBase):
                 state["mode"] = "ask_rewrite"
                 await self.state_set(state)
                 kb = [
-                    [{"text": "✅  Да, перезаписать",
-                      "callback": self._cb_rewrite_true,
-                      "args": (n,), "style": "success"}],
-                    [{"text": "✖️  Нет, не перезаписывать",
-                      "callback": self._cb_save_menu,
+                    [{"text": "Да", "callback": self._cb_rewrite_true,
+                      "args": (n,), "style": "success"},
+                     {"text": "Нет", "callback": self._cb_save_menu,
                       "args": ("save",), "style": "danger"}],
-                    [{"text": "⬅️  Назад",
-                      "callback": self._cb_back_from_saves,
-                      "style": "link"}],
+                    [{"text": "Назад",
+                      "callback": self._cb_back_from_saves}],
                 ]
                 await self.ui(call, _UI["rewrite"].format(n), kb,
                               self.save_image, is_call=True)
