@@ -4,7 +4,7 @@
 
 # name: AutoResponder
 # author: @ReMMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Умный автоответчик по графику работы из профиля с поддержкой премиум-эмодзи (нативный порт под MCUB)
 """
 AutoResponder — нативный MCUB-fork порт.
@@ -150,7 +150,7 @@ class AutoResponder(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_away": "[status] — включить/выключить автоответчик или проверить статус",
             "cmd_awaytest": "Предпросмотр сообщения автоответчика",
@@ -166,6 +166,7 @@ class AutoResponder(ModuleBase):
             "cmd_awayreset": "Reset the replied list and refresh the schedule cache from the profile",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

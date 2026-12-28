@@ -4,7 +4,7 @@
 
 # name: ChatCopy
 # author: @SenkoGuardianModules && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Копирование чатов с топиками (форумами), слежка, профили и панель (нативный порт под MCUB)
 """
 ChatCopy — нативный MCUB-fork порт модуля @SenkoGuardianModules (оригинал v1.7.0).
@@ -126,7 +126,7 @@ class ChatCopy(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_chatcopy": "Копировать историю чата в другой чат (очередь, -status — статус)",
             "cmd_ccwatch": "Следить за чатом и пересылать новые сообщения",
@@ -142,6 +142,7 @@ class ChatCopy(ModuleBase):
             "cmd_ccclear": "Clear topic cache (ccclear topics)",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     # Внутренние UI-тексты оригинала (доступ только через _t()).
     _TEXTS = {
@@ -422,11 +423,11 @@ class ChatCopy(ModuleBase):
         return "ru"
 
     def _s(self, key: str) -> str:
-        table = self.strings.get(self._lang()) or {}
+        table = self._ui_texts.get(self._lang()) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

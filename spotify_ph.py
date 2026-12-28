@@ -3,7 +3,7 @@
 
 # name: spotify_ph
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Прогресс-бар играющего трека в Spotify (нативный порт под MCUB)
 """
 spotify_ph — нативный MCUB-fork порт модуля @H_SunMods.
@@ -66,7 +66,7 @@ class spotifyph(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_sptrack": "Текущий трек Spotify ({sp_track})",
             "cmd_spduration": "Прогресс-бар трека Spotify ({sp_duration})",
@@ -82,6 +82,7 @@ class spotifyph(ModuleBase):
             "err": _ERROR + " <b>Error</b>",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     # Сегменты бара: премиум-id оригинала, но в href-форме.
     _bar = {
@@ -143,11 +144,11 @@ class spotifyph(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

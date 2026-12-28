@@ -6,7 +6,7 @@
 
 # name: LiveLyrics
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Синхронизированный текст текущей песни из Spotify/YaMusic (нативный порт под MCUB)
 """
 LiveLyrics — нативный MCUB-fork порт модуля @H_SunMods.
@@ -190,7 +190,7 @@ class LiveLyrics(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_snowl": "Spotify | показать синхронизированный текст песни",
             "cmd_ynowl": "YaMusic | показать синхронизированный текст песни",
@@ -200,6 +200,7 @@ class LiveLyrics(ModuleBase):
             "cmd_ynowl": "YaMusic | show synchronized lyrics for current track",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -252,11 +253,11 @@ class LiveLyrics(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

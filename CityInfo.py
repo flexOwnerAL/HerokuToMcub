@@ -6,7 +6,7 @@
 
 # name: CityInfo
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 3.0.2
+# version: 3.0.3
 # description: Подробная информация о городах, сёлах, регионах + погода (нативный порт под MCUB)
 """
 CityInfo — нативный MCUB-fork порт модуля @Scp079Modules.
@@ -696,10 +696,11 @@ class CityInfo(ModuleBase):
         "en": "Detailed city, village & region info + weather forecast (24h / 7 days)",
     }
 
-    strings = {
+    _ui_texts = {
         "ru": {'lang': 'ru', 'usage': '<a href="tg://emoji?id=5352775628850505976">💫</a> <b>Использование:</b>\n<code>{}cityinfo &lt;город / село / регион&gt;</code>\n<code>{}cityinfo Ростов, Ярославская</code>\n\nПоказывает подробную информацию о городе, селе или регионе (население, площадь, плотность, высота, год основания, местное время, координаты, описание) и прогноз погоды на 24 часа / неделю.', 'searching': '<a href="tg://emoji?id=5348549041728826116">🎯</a> Ищу информацию о <b>{}</b>…', 'not_found': '<a href="tg://emoji?id=5352826511328061481">✖️</a> Место <b>{}</b> не найдено.', 'corrected': '✏️ Исправлено: <i>{}</i> → <b>{}</b>', 'btn_day': '🌤 24 часа', 'btn_week': '📅 Неделя', 'btn_switch': '🔀 Другие ({})', 'btn_back': '⬅️ Карточка', 'btn_refresh': '🔄 Обновить', 'btn_delete': '🗑 Удалить', 'loading_weather': '<a href="tg://emoji?id=5418384076090420168">⏳</a> Загружаю погоду…', 'loading_place': '<a href="tg://emoji?id=5418384076090420168">⏳</a> Загружаю данные…', 'session_expired': '<a href="tg://emoji?id=5352826511328061481">✖️</a> Сессия устарела. Вызови команду снова.', 'no_coords': '<a href="tg://emoji?id=5352826511328061481">✖️</a> У этого места нет координат для прогноза.', 'weather_error': '<a href="tg://emoji?id=5348171325124943057">🔺</a> Не удалось загрузить погоду. Попробуй позже.', 'no_hourly': '<a href="tg://emoji?id=5352826511328061481">✖️</a> Нет почасовых данных о погоде.', 'no_daily': '<a href="tg://emoji?id=5352826511328061481">✖️</a> Нет прогноза на неделю.', 'weather_refreshed': 'Погода обновлена', 'choose_place': '🔀 <b>Выберите нужный вариант:</b>', 'lbl_region': 'Регион', 'lbl_type': 'Тип', 'lbl_pop': 'Население', 'lbl_area': 'Площадь', 'lbl_density': 'Плотность', 'lbl_elev': 'Высота', 'lbl_founded': 'Основан', 'lbl_mention': 'Первое упом.', 'lbl_age': 'Возраст', 'lbl_time': 'Время', 'lbl_coords': 'Координаты', 'lbl_postcodes': 'Индекс(ы)', 'lbl_wiki': 'Википедия', 'lbl_now': 'Сейчас', 'lbl_feels': 'ощущ.', 'lbl_next_24h': 'Следующие 24 часа', 'lbl_week_title': 'Погода на неделю', 'lbl_updated': 'Обновлено', 'lbl_no_current': 'Нет данных о текущей погоде', 'unit_m': 'м', 'unit_km2': 'км²', 'unit_density': 'чел./км²', 'unit_kmh': 'км/ч', 'unit_mm': 'мм', 'unit_h': 'ч', 'unit_min': 'м', 'bc_suffix': 'г. до н. э.', 'age_years': '{} лет', 'century_fmt': '{} век', 'decade_fmt': '{}-е гг.', 'cmd_cityinfo': '<город / село / регион> — подробная информация и погода'},
         "en": {'lang': 'en', 'usage': '<a href="tg://emoji?id=5352775628850505976">💫</a> <b>Usage:</b>\n<code>{}cityinfo &lt;place&gt;</code>\n<code>{}cityinfo Paris, Texas</code>\n\nShows detailed info about a city, village or region (population, area, density, elevation, founded year, local time, coordinates, summary) and 24-hour / 7-day weather forecast.', 'searching': '<a href="tg://emoji?id=5348549041728826116">🎯</a> Searching for <b>{}</b>…', 'not_found': '<a href="tg://emoji?id=5352826511328061481">✖️</a> Place <b>{}</b> not found.', 'corrected': '✏️ Corrected: <i>{}</i> → <b>{}</b>', 'btn_day': '🌤 24 hours', 'btn_week': '📅 7 days', 'btn_switch': '🔀 Other ({})', 'btn_back': '⬅️ Info', 'btn_refresh': '🔄 Refresh', 'btn_delete': '🗑 Delete', 'loading_weather': '<a href="tg://emoji?id=5418384076090420168">⏳</a> Loading weather…', 'loading_place': '<a href="tg://emoji?id=5418384076090420168">⏳</a> Loading place info…', 'session_expired': '<a href="tg://emoji?id=5352826511328061481">✖️</a> Session expired. Run the command again.', 'no_coords': '<a href="tg://emoji?id=5352826511328061481">✖️</a> Coordinates unavailable for this place.', 'weather_error': '<a href="tg://emoji?id=5348171325124943057">🔺</a> Failed to fetch weather. Try again later.', 'no_hourly': '<a href="tg://emoji?id=5352826511328061481">✖️</a> Hourly weather data is unavailable.', 'no_daily': '<a href="tg://emoji?id=5352826511328061481">✖️</a> Weekly weather data is unavailable.', 'weather_refreshed': 'Weather updated', 'choose_place': '🔀 <b>Choose another match:</b>', 'lbl_region': 'Region', 'lbl_type': 'Type', 'lbl_pop': 'Population', 'lbl_area': 'Area', 'lbl_density': 'Density', 'lbl_elev': 'Elevation', 'lbl_founded': 'Founded', 'lbl_mention': '1st mention', 'lbl_age': 'Age', 'lbl_time': 'Local time', 'lbl_coords': 'Coords', 'lbl_postcodes': 'Postcodes', 'lbl_wiki': 'Wikipedia', 'lbl_now': 'Now', 'lbl_feels': 'feels', 'lbl_next_24h': 'Next 24 hours', 'lbl_week_title': '7-day forecast', 'lbl_updated': 'Updated', 'lbl_no_current': 'Current weather unavailable', 'unit_m': 'm', 'unit_km2': 'km²', 'unit_density': 'ppl/km²', 'unit_kmh': 'km/h', 'unit_mm': 'mm', 'unit_h': 'h', 'unit_min': 'm', 'bc_suffix': 'BC', 'age_years': '{} yrs', 'century_fmt': '{} century', 'decade_fmt': '{}s', 'cmd_cityinfo': '<place> — detailed city, village or region info + weather (24h / 7 days)'},
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     async def on_load(self) -> None:
         await super().on_load()
@@ -734,11 +735,11 @@ class CityInfo(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

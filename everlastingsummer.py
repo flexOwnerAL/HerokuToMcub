@@ -4,7 +4,7 @@
 
 # name: EverlastingSummer
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.8.2
+# version: 1.8.3
 # description: Бесконечное лето: пролог, все дни и концовки визуальной новеллы с сохранениями (нативный порт под MCUB)
 """
 EverlastingSummer — нативный MCUB-fork порт модуля @H_SunMods.
@@ -3049,10 +3049,11 @@ class EverlastingSummer(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {"cmd_bl": "Запустить ваше бесконечное лето, пролог, первый и второй день в лагере"},
         "en": {"cmd_bl": "Start your Everlasting Summer, the prologue, the first and second day at camp"},
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -3169,11 +3170,11 @@ class EverlastingSummer(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

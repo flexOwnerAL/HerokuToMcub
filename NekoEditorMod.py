@@ -2,7 +2,7 @@
 
 # name: NekoEditor
 # author: @SenkoGuardianModules && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Neko-редактор сообщений (нативный порт под MCUB)
 """
 NekoEditor — нативный MCUB-fork порт модуля @SenkoGuardianModules.
@@ -86,7 +86,7 @@ class NekoEditor(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_nekoed": "[on/off] — управление Neko-режимом",
         },
@@ -94,6 +94,7 @@ class NekoEditor(ModuleBase):
             "cmd_nekoed": "[on/off] — control Neko mode",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     # ---------- MCUB adapter ----------
     def _p(self) -> str:

@@ -5,7 +5,7 @@
 
 # name: HerokuTime
 # author: @SunnexGB && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Показывает сколько вы используете всего юзербот (с момента установки плейсхолдера) (нативный порт под MCUB)
 """
 HerokuTime — нативный MCUB-fork порт модуля @SunnexGB.
@@ -55,7 +55,7 @@ class HerokuTime(ModuleBase):
         "en": "shows how much heroku you use in total (since installing placeholder)",
     }
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_alltime": "[reset] — время использования юзербота ({alltime})",
             "sec": "сек",
@@ -75,6 +75,7 @@ class HerokuTime(ModuleBase):
             "reset_done": _CHECK + " <b>Start point has been reset</b>",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -119,11 +120,11 @@ class HerokuTime(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

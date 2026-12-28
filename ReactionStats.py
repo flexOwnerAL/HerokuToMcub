@@ -4,7 +4,7 @@
 
 # name: ReactionStats
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.4.1
+# version: 1.4.2
 # description: Статистика реакций в чате с PNG-карточками топов (нативный порт под MCUB)
 # License: MIT - You can modify this file but must keep author credit
 # requires: Pillow
@@ -1052,7 +1052,7 @@ class ReactionStats(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_rstats": "[период] [-l лимит] [-t] — статистика реакций (24h/7d/30d/all, -l лимит, -t текстом)",
             "cmd_reactstats": "[период] [-l лимит] [-t] — статистика реакций (алиас rstats)",
@@ -1062,6 +1062,7 @@ class ReactionStats(ModuleBase):
             "cmd_reactstats": "[period] [-l limit] [-t] — reaction stats (alias of rstats)",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

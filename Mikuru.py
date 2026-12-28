@@ -4,7 +4,7 @@
 
 # name: Mikuru
 # author: @SunnexGB && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Цензурует слова фразой Микуру Асахины (нативный порт под MCUB)
 """
 Mikuru — нативный MCUB-fork порт модуля @SunnexGB.
@@ -82,7 +82,7 @@ class Mikuru(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_mikuru": "Начать/остановить цензурирование",
             "cmd_ignore": "[id/@] — добавить/убрать чат из игнорируемых (без аргумента — текущий)",
@@ -104,6 +104,7 @@ class Mikuru(ModuleBase):
             "no_words": EMOJI["warning"] + " | <b><i>W-word list failed to load, check network and aiohttp</i></b>",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -174,11 +175,11 @@ class Mikuru(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

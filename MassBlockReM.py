@@ -2,7 +2,7 @@
 
 # name: MassBlock
 # author: @ReMMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Массовое добавление/удаление участников чата в личный ЧС по ID (нативный порт под MCUB)
 """
 MassBlock — нативный MCUB-fork порт модуля массового ЧС.
@@ -46,7 +46,7 @@ class MassBlock(ModuleBase):
         "en": "Mass block/unblock chat participants by chat ID",
     }
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_blockall": "<ID> - Добавить всех участников указанного чата в личный ЧС",
             "cmd_unblockall": "<ID> - Убрать всех участников указанного чата из личного ЧС",
@@ -56,6 +56,7 @@ class MassBlock(ModuleBase):
             "cmd_unblockall": "<ID> - Remove all participants of the specified chat from your personal block list",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

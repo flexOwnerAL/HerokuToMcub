@@ -5,7 +5,7 @@
 
 # name: WebShot
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Скриншоты сайтов по ссылке или реплаю (нативный порт под MCUB)
 """
 WebShot — нативный MCUB-fork порт модуля скриншотов сайтов.
@@ -101,7 +101,7 @@ class WebShot(ModuleBase):
                     validator=String()),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_ws": "[-m] [-f] [-d] <ссылка | реплай> — скриншот сайта (-m мобильная, -f вся страница, -d документом)",
         },
@@ -109,6 +109,7 @@ class WebShot(ModuleBase):
             "cmd_ws": "[-m] [-f] [-d] <url | reply> — screenshot a website (-m mobile, -f full page, -d as document)",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

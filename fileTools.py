@@ -4,7 +4,7 @@
 
 # name: FileTools
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.2
+# version: 1.0.3
 # description: Инструменты для работы с файлами: чтение текста, просмотр PDF и конвертация (нативный порт под MCUB)
 """
 FileTools — нативный MCUB-fork порт файловых инструментов.
@@ -194,7 +194,7 @@ class FileTools(ModuleBase):
         "en": "File tools: text reading, PDF viewing and conversion",
     }
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_rf": "[reply] — читать текстовый файл по страницам",
             "cmd_rpdf": "[reply] — просмотр PDF по страницам",
@@ -206,6 +206,7 @@ class FileTools(ModuleBase):
             "cmd_conv": "[reply] — convert a file to another format",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
     _CFG_TYPES = {}
     _CFG_DEFAULTS = {}
     SESSION_TTL = 50 * 60

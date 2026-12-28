@@ -4,7 +4,7 @@
 
 # name: LinkTools
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 3.0.2
+# version: 3.0.3
 # description: Сокращение URL, трассировка редиректов, чистка трекеров, QR-коды (нативный порт под MCUB)
 # License: MIT - You can modify this file but must keep author credit
 """
@@ -816,7 +816,7 @@ class LinkTools(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_short": "[флаги] <url> — сократить одну или несколько ссылок (-s, -a, -p, -m, -c/--raw)",
             "cmd_shorten": "[флаги] <url> — сократить ссылки (алиас short)",
@@ -852,6 +852,7 @@ class LinkTools(ModuleBase):
             "cmd_linkhelp": "Display LinkTools reference documentation",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

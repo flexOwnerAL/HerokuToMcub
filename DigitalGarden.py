@@ -6,7 +6,7 @@
 
 # name: DigitalGarden
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Публикация заметок Obsidian в веб через GitHub (нативный порт под MCUB)
 """
 DigitalGarden — нативный MCUB-fork порт модуля @H_SunMods.
@@ -163,7 +163,7 @@ class DigitalGarden(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_dg": "<Название> [тег1,тег2] — Опубликовать вашу заметку в веб (реплаем)",
             "cmd_dgc": "<Название> <тег1,тег2> — Управление статусом dg-тегов",
@@ -175,6 +175,7 @@ class DigitalGarden(ModuleBase):
             "cmd_guide": "Getting started guide for the module",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -215,11 +216,11 @@ class DigitalGarden(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

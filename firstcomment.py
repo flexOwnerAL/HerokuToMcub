@@ -4,7 +4,7 @@
 
 # name: FirstComment
 # author: @ReMMods, @KaguraReMM, @remiuc && ported to mcub by @rootslop
-# version: 1.0.8
+# version: 1.0.9
 # description: Автокомментарии под постами в каналах (нативный порт под MCUB)
 """
 FirstComment — нативный MCUB-fork порт модуля автокомментариев.
@@ -231,7 +231,7 @@ class FirstComment(ModuleBase):
         ),
     )
 
-    strings = {
+    _cmd_texts = {
         "ru": {
             "cmd_fchelp": "Инструкция по использованию модуля",
             "cmd_fctoggle": "Вкл/выкл автокомментирование",
@@ -261,6 +261,7 @@ class FirstComment(ModuleBase):
             "cmd_fcdelay": "<sec> — delay before sending (0-60)",
         },
     }
+    strings = _cmd_texts  # MCUB descriptions; UI reads _cmd_texts (self._cmd_texts is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

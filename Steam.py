@@ -5,7 +5,7 @@
 
 # name: Steam
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.2
+# version: 1.0.3
 # description: Профили, игры, цены, маркет и серверы Steam (нативный порт под MCUB)
 """
 Steam — нативный MCUB-fork порт информационно-аналитического
@@ -720,7 +720,7 @@ class Steam(ModuleBase):
             validator=String()),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_steamprofile": 'Карточка профиля Steam (ID, ссылка, ник или ответ)',
             "cmd_steamgame": 'Карточка игры Steam (AppID, ссылка, название или ответ)',
@@ -768,6 +768,7 @@ class Steam(ModuleBase):
             "cmd_steamcalc": 'Calculate Steam Community Market fees (5% Steam + 10% Game)',
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

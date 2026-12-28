@@ -9,7 +9,7 @@
 # requires: yt-dlp py-tgcalls==1.1.6
 # name: VoiceModRemake
 # author: @space_modules, @ReMMods && ported to mcub by @rootslop
-# version: 1.1.1
+# version: 1.1.2
 # description: Музыка и видео в голосовых чатах (нативный порт под MCUB)
 """
 VoiceModRemake — нативный MCUB-fork порт.
@@ -76,7 +76,7 @@ class VoiceModRemake(ModuleBase):
         "en": "Music and video in voice chats: queue, repeat, speed, control panel",
     }
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_vplay": "[чат] <ссылка/поиск/реплай> — включить или добавить трек в очередь",
             "cmd_vnow": "[чат] — текущий трек и пульт управления",
@@ -102,6 +102,7 @@ class VoiceModRemake(ModuleBase):
             "cmd_vclear": "Clear the module's temp download folder",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

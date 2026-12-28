@@ -5,7 +5,7 @@
 
 # name: TopMess
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 2.0.2
+# version: 2.0.3
 # description: Топ пользователей чата по количеству сообщений с графиком (нативный порт под MCUB)
 """
 TopMess — нативный MCUB-fork порт модуля топа сообщений.
@@ -155,7 +155,7 @@ class TopMess(ModuleBase):
             validator=String()),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_top": "[12h|1d|7d|2w|1m|1y] — топ пользователей чата (без аргументов — за всё время)",
             "cmd_chatcfg": "Меню настроек топа для текущего чата",
@@ -173,6 +173,7 @@ class TopMess(ModuleBase):
             "cmd_blocklist": "Show the top blocklist",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

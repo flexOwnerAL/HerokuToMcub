@@ -5,7 +5,7 @@
 
 # name: WhatBeatsRock
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Камень-ножницы-бумага с ИИ whatbeatsrock.com (нативный порт под MCUB)
 """
 WhatBeatsRock — нативный MCUB-fork порт модуля @H_SunMods.
@@ -79,7 +79,7 @@ class WhatBeatsRock(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_wbr": "[догадка] — начать игру / сделать ход текстом",
             "lang": "ru",
@@ -121,6 +121,7 @@ class WhatBeatsRock(ModuleBase):
             "no_aiohttp": EMOJI["error"] + " <b>aiohttp is required: install the module dependency</b>",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     api_url = "https://www.whatbeatsrock.com/api/vs"
     request_headers = {
@@ -171,11 +172,11 @@ class WhatBeatsRock(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

@@ -5,7 +5,7 @@
 
 # name: WikiSearch
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.2
+# version: 1.0.3
 # description: Быстрый поиск статей на Wikipedia с изображениями (нативный порт под MCUB)
 """
 WikiSearch — нативный MCUB-fork порт модуля поиска по Wikipedia.
@@ -195,7 +195,7 @@ class WikiSearch(ModuleBase):
         "en": "Fast Wikipedia article search with images, LRU+TTL cache and duplicate protection",
     }
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_wiki": "[lang] <запрос/reply> — поиск информации на Wikipedia",
             "cmd_wikiclear": "Очистить кэш WikiSearch",
@@ -207,6 +207,7 @@ class WikiSearch(ModuleBase):
             "cmd_wikicache": "Show WikiSearch cache statistics",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
     _CFG_TYPES = {}
     _CFG_DEFAULTS = {}
     _SUPPORTED_LANG_RE = re.compile(r"^[a-z]{2,12}$")

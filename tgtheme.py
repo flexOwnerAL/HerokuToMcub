@@ -6,7 +6,7 @@
 
 # name: TgTheme
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Модуль который создает тг-тему по фото (нативный порт под MCUB)
 """
 TgTheme — нативный MCUB-fork порт модуля @H_SunMods.
@@ -489,7 +489,7 @@ class tgtheme(ModuleBase):
         "en": "Module that creates an android-theme from a photo",
     }
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_android": "[прозрачность 0-100] — создать тг-тему ответом на фото",
             "no_photo": _WARNING + " <b>Ответьте на фото</b>",
@@ -507,6 +507,7 @@ class tgtheme(ModuleBase):
             "done": _SPARKLE + " <b>Theme is ready</b> &lt;3",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -544,11 +545,11 @@ class tgtheme(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

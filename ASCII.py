@@ -4,7 +4,7 @@
 
 # name: ASCII
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Конвертирует картинку в braille ASCII (нативный порт под MCUB)
 """
 ASCII — нативный MCUB-fork порт модуля @H_SunMods.
@@ -194,7 +194,7 @@ class ASCII(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_dot": "[-f] — отрисовать ASCII-ART ответом на картинку (-f — файлом)",
             "no_lib": _ERROR + " | <b>Библиотека не была загружена (нужны Pillow и numpy)</b>",
@@ -214,6 +214,7 @@ class ASCII(ModuleBase):
             "ascii_err": "Create ascii art error",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -252,11 +253,11 @@ class ASCII(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

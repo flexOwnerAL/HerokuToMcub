@@ -4,7 +4,7 @@
 
 # name: Game2048
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.1.2
+# version: 1.1.3
 # description: Игра 2048 с лобби, настройками партии и таблицей лидеров (нативный порт под MCUB)
 """
 Game2048 — нативный MCUB-fork порт модуля @Scp079Modules.
@@ -233,10 +233,11 @@ class Game2048(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {'cmd_g2048': '[размер 3-6] [цель | 0=вечный] — Открыть лобби 2048', 'cmd_g2048top': '[reset] — Таблица лидеров 2048'},
         "en": {'cmd_g2048': '[size 3-6] [target | 0=endless] — Start 2048 lobby', 'cmd_g2048top': '[reset] — Show or reset 2048 player leaderboard'},
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -295,11 +296,11 @@ class Game2048(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

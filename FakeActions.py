@@ -4,7 +4,7 @@
 
 # name: FakeActions
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Имитация действий в Telegram: typing, запись, загрузка, хаос, зеркало, скриншот (нативный порт под MCUB)
 # License: MIT - You can modify this file but must keep author credit
 """
@@ -175,7 +175,7 @@ class FakeActions(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_fa": "<действие> [секунды] — запустить имитацию действия (0 = бесконечно)",
             "cmd_fachaos": "[секунды] — режим хаоса (случайная смена статусов)",
@@ -195,6 +195,7 @@ class FakeActions(ModuleBase):
             "cmd_scrn": "[count] — send screenshot notification (PM only)",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

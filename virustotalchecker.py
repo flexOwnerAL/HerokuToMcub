@@ -5,7 +5,7 @@
 
 # name: VirusTotalChecker
 # author: @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.2
+# version: 1.0.3
 # description: Анализ файлов, архивов, хэшей, URL, IP и доменов через VirusTotal API v3 (нативный порт под MCUB)
 """
 VirusTotalChecker — нативный MCUB-fork порт проверки VirusTotal.
@@ -576,7 +576,7 @@ class VirusTotalChecker(ModuleBase):
         "en": "Analyze files, archives, digests, URLs, IPs and domains via VirusTotal API v3",
     }
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_vtcheck": "[-f] [-u] [reply/URL/IP/домен/хэш/пароль] — анализ через VirusTotal",
             "cmd_chash": "[-f] <md5|sha1|sha256> — отчёт по контрольной сумме",
@@ -594,6 +594,7 @@ class VirusTotalChecker(ModuleBase):
             "cmd_vthelp": "Help on module commands and options",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
     config = ModuleConfig(
         ConfigValue(
             "api_key",

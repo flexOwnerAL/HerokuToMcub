@@ -5,7 +5,7 @@
 
 # name: Shazamio
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Модуль для распознавания музыки (нативный порт под MCUB)
 """
 Shazamio — нативный MCUB-fork порт модуля @H_SunMods.
@@ -72,7 +72,7 @@ class Shazamio(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_shazam": "Распознать музыку (ответом на видео/аудио)",
             "cmd_shazhistory": "Последние 10 распознанных треков",
@@ -118,6 +118,7 @@ class Shazamio(ModuleBase):
             "unknown_title": "Unknown Title",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -159,11 +160,11 @@ class Shazamio(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

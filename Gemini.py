@@ -5,7 +5,7 @@
 
 # name: Gemini
 # author: @SenkoGuardianModules && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Google Gemini / OpenRouter: чат с памятью, медиа, картинки, музыка, пресеты и авто-ответы (нативный порт под MCUB)
 """
 Gemini — нативный MCUB-fork порт модуля @SenkoGuardianModules (оригинал 6.5.0).
@@ -422,7 +422,7 @@ class Gemini(ModuleBase):
         ConfigValue("image_model_name", "gemini-2.5-flash-image", description="Модель Gemini для генерации изображений (например: gemini-2.5-flash-image).", validator=String()),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_g": '[текст или reply] — спросить у Gemini, анализирует ссылки и медиа',
             "cmd_gask": '[текст или reply] — быстрый вопрос без сохранения в память',
@@ -474,6 +474,7 @@ class Gemini(ModuleBase):
             "cmd_gres": '[global/auto] — clear all memory'
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     TEXT_MIME_TYPES = {
         "text/plain", "text/markdown", "text/html", "text/css", "text/csv",
@@ -635,8 +636,8 @@ class Gemini(ModuleBase):
         return "ru"
 
     def _s(self, key: str) -> str:
-        table = self.strings.get(self._lang()) or {}
-        return table.get(key) or (self.strings.get("ru") or {}).get(key, key)
+        table = self._ui_texts.get(self._lang()) or {}
+        return table.get(key) or (self._ui_texts.get("ru") or {}).get(key, key)
 
     _PREMIUM_MAP = (
         ("❗️", "error"), ("❗", "error"), ("⚠️", "warning"), ("⚠", "warning"),

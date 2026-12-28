@@ -2,7 +2,7 @@
 
 # name: GiftFinder
 # author: @SenkoGuardianModules && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Парсер пользователей с NFT-подарками в чате (нативный порт под MCUB)
 """
 GiftFinder — нативный MCUB-fork порт модуля @SenkoGuardianModules.
@@ -181,7 +181,7 @@ class GiftFinder(ModuleBase):
         "en": "Parser of users with NFT gifts in a chat",
     }
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_giftscan": (
                 "[лимит] или [ID чата] [лимит] — ищет пользователей "
@@ -195,6 +195,7 @@ class GiftFinder(ModuleBase):
             ),
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     # ---------- MCUB adapter ----------
     def _p(self) -> str:

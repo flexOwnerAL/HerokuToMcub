@@ -2,7 +2,7 @@
 
 # name: MailChats
 # author: @SenkoGuardianModules && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Массовая рассылка сообщений по чатам и темам, все типы сообщений (нативный порт под MCUB)
 """
 MailChats — нативный MCUB-fork порт модуля @SenkoGuardianModules.
@@ -384,7 +384,7 @@ class MailChats(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_mail_help": "Пошаговая инструкция по настройке рассылки",
             "cmd_add_chat": "[ID/username/ссылка ...] — добавить чат/тему (без аргументов — текущий, можно несколько)",
@@ -420,6 +420,7 @@ class MailChats(ModuleBase):
             "cmd_load_chats": "Load chats from a .txt file (in reply to the file)",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     PERMISSION_ERRORS = {
         "ChatForbiddenError", "UserBannedInChannelError",

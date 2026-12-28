@@ -5,7 +5,7 @@
 
 # name: Rule34
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.4
+# version: 1.0.5
 # description: Поиск артов rule34 по тегам с листалкой (нативный порт под MCUB)
 """
 Rule34 — нативный MCUB-fork порт модуля @H_SunMods.
@@ -69,7 +69,8 @@ class _McubAdapter:
     """Общий MCUB-адаптер порта: префикс, тексты, ответы, rich-формы."""
 
     _ui_texts: dict = {"ru": {}, "en": {}}
-    strings: dict = {"ru": {}, "en": {}}
+    _cmd_texts: dict = {"ru": {}, "en": {}}
+    strings = _cmd_texts  # MCUB descriptions; UI reads _cmd_texts (self._cmd_texts is replaced by MCUB)
 
     async def on_load(self) -> None:
         await super().on_load()
@@ -104,12 +105,12 @@ class _McubAdapter:
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        for table_src in (self._ui_texts, self.strings):
+        for table_src in (self._ui_texts, self._cmd_texts):
             table = table_src.get(lang) or {}
             if key in table:
                 return table[key]
         for fallback in ("ru", "en"):
-            for table_src in (self._ui_texts, self.strings):
+            for table_src in (self._ui_texts, self._cmd_texts):
                 table = table_src.get(fallback) or {}
                 if key in table:
                     return table[key]
@@ -403,10 +404,11 @@ class Rule34(_McubAdapter, ModuleBase):
         ),
     )
 
-    strings = {
+    _cmd_texts = {
         "ru": {"cmd_r34": "<теги> — Найти арт: r34 genshin | r34 solo hentai"},
         "en": {"cmd_r34": "<tags> — Search art: r34 genshin | r34 solo hentai"},
     }
+    strings = _cmd_texts  # MCUB descriptions; UI reads _cmd_texts (self._cmd_texts is replaced by MCUB)
 
     _ui_texts = {
         "ru": {

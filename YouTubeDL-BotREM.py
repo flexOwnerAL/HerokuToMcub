@@ -3,7 +3,7 @@
 
 # name: YtBotBypass
 # author: @remiuc && ported to mcub by @rootslop
-# version: 1.8.8
+# version: 1.8.9
 # description: Скачивание с YouTube через бота-посредника (нативный порт под MCUB)
 """
 YtBotBypass — нативный MCUB-fork порт скачивания через бота-посредника.
@@ -77,7 +77,7 @@ class YtBotBypassMod(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_yt": "<ссылка> — скачать видео через бота-посредника",
             "cmd_ytaudio": "<ссылка> — скачать аудио через бота-посредника",
@@ -89,6 +89,7 @@ class YtBotBypassMod(ModuleBase):
             "cmd_ytpreview": "<link> — download a video preview via the intermediary bot",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     async def on_load(self) -> None:
         await super().on_load()

@@ -3,7 +3,7 @@
 # requires: steamio
 # name: SteamBooster
 # author: @ReMMods && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Накрутка времени в играх Steam (нативный порт под MCUB)
 """
 SteamBooster — нативный MCUB-fork порт.
@@ -95,7 +95,7 @@ class SteamBooster(ModuleBase):
                     validator=String()),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_steamstart": "[app_id ...] — запустить накрутку часов в Steam",
             "cmd_steamcode": "<код> — ввести код Steam Guard / 2FA",
@@ -109,6 +109,7 @@ class SteamBooster(ModuleBase):
             "cmd_steamstatus": "Idling status and current session time",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

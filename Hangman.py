@@ -6,7 +6,7 @@
 
 # name: Hangman
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Висилица с кнопками-буквами и картинками стадий (нативный порт под MCUB)
 """
 Hangman — нативный MCUB-fork порт модуля @H_SunMods.
@@ -84,7 +84,7 @@ class Hangman(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_hangman": "Начать виселицу (алиас oleg)",
             "cmd_oleg": "Начать виселицу (алиас hangman)",
@@ -106,6 +106,7 @@ class Hangman(ModuleBase):
             "not_yours": "This is not your game",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     HangmanLives = [
         "https://raw.githubusercontent.com/SunnexGB/Heroku-Modules/main/Assets/Hangman/full_hp.png",
@@ -183,11 +184,11 @@ class Hangman(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

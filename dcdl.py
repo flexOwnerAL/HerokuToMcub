@@ -10,7 +10,7 @@
 
 # name: dcdl
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Adult video downloader (Deubaso Composifity): панель, превью, прогресс, история (нативный порт под MCUB)
 """
 dcdl (Deubaso Composifity) — нативный MCUB-fork порт модуля @H_SunMods.
@@ -140,10 +140,11 @@ class dcdl(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {"cmd_dcdl": "[ссылка] — открыть панель загрузки видео"},
         "en": {"cmd_dcdl": "[link] — open the video download panel"},
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     _UI = {
         "input_link": "Send the video link",
@@ -248,11 +249,11 @@ class dcdl(ModuleBase):
         return "ru"
 
     def _s(self, key: str) -> str:
-        table = self.strings.get(self._lang()) or {}
+        table = self._ui_texts.get(self._lang()) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

@@ -4,7 +4,7 @@
 
 # name: PairAvatars
 # author: @SunnexGB && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Создаёт парные авы (нативный порт под MCUB)
 """
 PairAvatars — нативный MCUB-fork порт модуля @SunnexGB.
@@ -69,7 +69,7 @@ class pairavatars(ModuleBase):
         "en": "Create pair avatars",
     }
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_pairavs": "Создать парные аватарки (только ответом на фото)",
             "no_reply": _WARNING + " | <b>Ответь на фото!</b>",
@@ -85,6 +85,7 @@ class pairavatars(ModuleBase):
             "no_lib": _ERROR + " | <b>Pillow library is not installed</b>",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -122,11 +123,11 @@ class pairavatars(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

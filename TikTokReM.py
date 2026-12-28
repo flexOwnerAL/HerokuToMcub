@@ -3,7 +3,7 @@
 
 # name: TikTok
 # author: @ReMMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Скачивание видео и аудио с TikTok по ссылке (нативный порт под MCUB)
 """
 TikTok — нативный MCUB-fork порт модуля скачивания с TikTok.
@@ -57,7 +57,7 @@ class TikTokMod(ModuleBase):
         "en": "Download TikTok video and audio by link (without yt-dlp)",
     }
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_tt": "<ссылка/reply> — скачать видео с TikTok",
             "cmd_ttsound": "<ссылка/reply> — скачать звук с TikTok",
@@ -67,6 +67,7 @@ class TikTokMod(ModuleBase):
             "cmd_ttsound": "<link/reply> — download TikTok audio",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     async def on_load(self) -> None:
         await super().on_load()

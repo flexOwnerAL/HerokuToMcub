@@ -5,7 +5,7 @@
 
 # name: Discordo
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Показывает активность Discord (Lanyard) баннером с темами и кастомными цветами (нативный порт под MCUB)
 """
 Discordo — нативный MCUB-fork порт модуля @H_SunMods.
@@ -142,7 +142,7 @@ class Discordo(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_dsguide": "Гайд как начать пользоваться модулем",
             "cmd_dsnow": "Показать дискорд активность",
@@ -154,6 +154,7 @@ class Discordo(ModuleBase):
             "cmd_ctheme": "[name] {\"key\": \"value\"} — custom colors for a banner (in the command, as a reply to a message or to a .json file)",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     _UI_RU = {
         "banner_not_loaded": "<b>Баннер не загружен.</b> Подробности в логах.",
@@ -231,11 +232,11 @@ class Discordo(ModuleBase):
         return "ru"
 
     def _s(self, key: str) -> str:
-        table = self.strings.get(self._lang()) or {}
+        table = self._ui_texts.get(self._lang()) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

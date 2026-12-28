@@ -3,7 +3,7 @@
 
 # name: DevStats
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Статистика топ разработчиков модулей, fheta + vector (нативный порт под MCUB)
 """
 DevStats — нативный MCUB-fork порт модуля @H_SunMods.
@@ -66,7 +66,8 @@ class _McubAdapter:
     """Общий MCUB-адаптер порта: префикс, тексты, ответы, rich-формы."""
 
     _ui_texts: dict = {"ru": {}, "en": {}}
-    strings: dict = {"ru": {}, "en": {}}
+    _cmd_texts: dict = {"ru": {}, "en": {}}
+    strings = _cmd_texts  # MCUB descriptions; UI reads _cmd_texts (self._cmd_texts is replaced by MCUB)
 
     async def on_load(self) -> None:
         await super().on_load()
@@ -101,12 +102,12 @@ class _McubAdapter:
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        for table_src in (self._ui_texts, self.strings):
+        for table_src in (self._ui_texts, self._cmd_texts):
             table = table_src.get(lang) or {}
             if key in table:
                 return table[key]
         for fallback in ("ru", "en"):
-            for table_src in (self._ui_texts, self.strings):
+            for table_src in (self._ui_texts, self._cmd_texts):
                 table = table_src.get(fallback) or {}
                 if key in table:
                     return table[key]
@@ -428,7 +429,7 @@ class DevStats(_McubAdapter, ModuleBase):
         ),
     )
 
-    strings = {
+    _cmd_texts = {
         "ru": {
             "cmd_devstats": "Статистика топ разработчиков",
             "cmd_devtop": "Ваше место в рейтинге разработчиков",
@@ -440,6 +441,7 @@ class DevStats(_McubAdapter, ModuleBase):
             "cmd_topmod": "Your most popular module and its rank",
         },
     }
+    strings = _cmd_texts  # MCUB descriptions; UI reads _cmd_texts (self._cmd_texts is replaced by MCUB)
 
     _ui_texts = {
         "ru": {

@@ -2,7 +2,7 @@
 
 # name: Dabstep
 # author: @Scp079TheOldAi && ported to mcub by @rootslop
-# version: 1.0.2
+# version: 1.0.3
 # description: Добавляет «Дабстеп» (или свои слова) в конец исходящих сообщений (нативный порт под MCUB)
 """
 Dabstep — нативный MCUB-fork порт модуля @Scp079TheOldAi.
@@ -93,10 +93,11 @@ class Dabstep(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {'status_on': '<a href="tg://emoji?id=5118861066981344121">✅</a> <b>Дабстеп включён</b> в этом чате (шанс: <code>{}%</code>)', 'status_off': '<a href="tg://emoji?id=5350363386238512939">🔘</a> <b>Дабстеп выключен</b> в этом чате', 'chance_set_on': '<a href="tg://emoji?id=5118861066981344121">✅</a> Шанс в этом чате установлен на <code>{}%</code> (модуль <b>включён</b>)', 'chance_set_off': '<a href="tg://emoji?id=5118861066981344121">✅</a> Шанс в этом чате установлен на <code>{}%</code>\n<a href="tg://emoji?id=5352775628850505976">💫</a> <i>Сейчас модуль в этом чате выключен — включи командой <code>{}дабстеп</code>.</i>', 'invalid_chance': '<a href="tg://emoji?id=5348171325124943057">🔺</a> Укажи число от <code>1</code> до <code>100</code>.', 'status_info': '<a href="tg://emoji?id=5348038425951904524">🎚️</a> <b>Статус модуля Дабстеп</b>\n\n• <b>Текущий чат:</b> {state}\n• <b>Шанс:</b> <code>{chance}%</code>\n• <b>Глобальный режим:</b> {global_state}\n• <b>Слова:</b> {words}\n• <b>Активных чатов:</b> <code>{active_count}</code>', 'state_on': '<a href="tg://emoji?id=5118861066981344121">✅</a> включён', 'state_off': '<a href="tg://emoji?id=5350363386238512939">🔘</a> выключен', 'state_on_global': '<a href="tg://emoji?id=5118861066981344121">✅</a> включён (глобально)', 'help': '<a href="tg://emoji?id=5352957447701047124">📝</a> <b>Команды модуля Дабстеп:</b>\n• <code>{prefix}дабстеп</code> — вкл/выкл в текущем чате\n• <code>{prefix}дабстеп &lt;1-100&gt;</code> — задать шанс в текущем чате\n• <code>{prefix}дабстеп статус</code> — показать статус и настройки\n• <code>{prefix}config Dabstep</code> — настроить слова, шанс по умолчанию и глобальный режим', '_cfg_default_chance': 'Шанс срабатывания по умолчанию (1-100%) для новых чатов и глобального режима', '_cfg_words': 'Слово или список слов для добавления в конец сообщения (выбирается случайно)', '_cfg_global_enabled': 'Включить во всех чатах по умолчанию (можно отдельно выключать в конкретных чатах)', '_cfg_ignore_bot_commands': 'Игнорировать команды ботов, начинающиеся с /', 'cmd_dabstep': '[1-100 | статус | хелп] — вкл/выкл, задать шанс или посмотреть статус', 'cmd_dabstepchance': '<1-100> — установить шанс добавления слова в текущем чате'},
         "en": {'status_on': '<a href="tg://emoji?id=5118861066981344121">✅</a> <b>Dabstep enabled</b> in this chat (chance: <code>{}%</code>)', 'status_off': '<a href="tg://emoji?id=5350363386238512939">🔘</a> <b>Dabstep disabled</b> in this chat', 'chance_set_on': '<a href="tg://emoji?id=5118861066981344121">✅</a> Chance in this chat set to <code>{}%</code> (module is <b>enabled</b>)', 'chance_set_off': '<a href="tg://emoji?id=5118861066981344121">✅</a> Chance in this chat set to <code>{}%</code>\n<a href="tg://emoji?id=5352775628850505976">💫</a> <i>Module is currently disabled in this chat — use <code>{}dabstep</code> to enable it.</i>', 'invalid_chance': '<a href="tg://emoji?id=5348171325124943057">🔺</a> Please specify a number from <code>1</code> to <code>100</code>.', 'status_info': '<a href="tg://emoji?id=5348038425951904524">🎚️</a> <b>Dabstep status</b>\n\n• <b>This chat:</b> {state}\n• <b>Chance:</b> <code>{chance}%</code>\n• <b>Global mode:</b> {global_state}\n• <b>Words:</b> {words}\n• <b>Active chats:</b> <code>{active_count}</code>', 'state_on': '<a href="tg://emoji?id=5118861066981344121">✅</a> enabled', 'state_off': '<a href="tg://emoji?id=5350363386238512939">🔘</a> disabled', 'state_on_global': '<a href="tg://emoji?id=5118861066981344121">✅</a> enabled (global)', 'help': '<a href="tg://emoji?id=5352957447701047124">📝</a> <b>Dabstep commands:</b>\n• <code>{prefix}dabstep</code> — toggle in current chat\n• <code>{prefix}dabstep &lt;1-100&gt;</code> — set chance in current chat\n• <code>{prefix}dabstep status</code> — show status &amp; settings\n• <code>{prefix}config Dabstep</code> — change words, default chance &amp; global mode', '_cfg_default_chance': 'Default trigger chance (1-100%) for newly enabled chats and global mode', '_cfg_words': 'Word(s) appended to messages (picked randomly if multiple)', '_cfg_global_enabled': 'Enable in all chats by default (can still be disabled per chat)', '_cfg_ignore_bot_commands': 'Ignore messages starting with / (bot commands)', 'cmd_dabstep': '[1-100 | status | help] — toggle, set chance or view status in current chat', 'cmd_dabstepchance': '<1-100> — set trigger chance in current chat'},
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -157,11 +158,11 @@ class Dabstep(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

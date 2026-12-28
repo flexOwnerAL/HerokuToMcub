@@ -4,7 +4,7 @@
 
 # name: ChatGuard
 # author: @KaguraReMM && ported to mcub by @rootslop
-# version: 1.0.2
+# version: 1.0.3
 # description: Защита чатов и лс от спама, ссылок, стикерпаков и запрещенных слов (нативный порт под MCUB)
 """
 ChatGuard — нативный MCUB-fork порт.
@@ -113,7 +113,7 @@ class ChatGuard(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_asall": "[off] — включить защиту для всех групп и лс (off — выключить везде)",
             "cmd_astoggle": "Включить или выключить защиту в этом чате",
@@ -135,6 +135,7 @@ class ChatGuard(ModuleBase):
             "cmd_aspacklist": "List banned sticker pack ids",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     _homoglyphs = str.maketrans({
         "a": "а", "b": "в", "c": "с", "e": "е", "h": "н", "k": "к",

@@ -7,7 +7,7 @@
 
 # name: Onitama
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Мини-игра Онитама для двоих, поле 5×5, карты ходов и баннер партии (нативный порт под MCUB)
 """
 Onitama — нативный MCUB-fork порт модуля @H_SunMods.
@@ -229,7 +229,7 @@ class Onitama(ModuleBase):
         "en": "Onitama two-player mini-game on a 5x5 board",
     }
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_ot": "[ответ/@username/id] — начать игру в Онитаму",
             "cmd_othelp": "Показать правила игры",
@@ -239,6 +239,7 @@ class Onitama(ModuleBase):
             "cmd_othelp": "Show game rules",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     _UI = {
         "invite_msg": "<b>{owner_name}</b> приглашает тебя сыграть в Онитаму!\nПринять вызов?",
@@ -288,11 +289,11 @@ class Onitama(ModuleBase):
         return "ru"
 
     def _s(self, key: str) -> str:
-        table = self.strings.get(self._lang()) or {}
+        table = self._ui_texts.get(self._lang()) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

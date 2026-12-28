@@ -6,7 +6,7 @@
 
 # name: WhisperMod
 # author: @nercymods & @Scp079Modules && ported to mcub by @rootslop
-# version: 1.0.2
+# version: 1.0.3
 # description: Транскрибация через OpenAI и Groq Whisper (нативный порт под MCUB)
 """
 WhisperMod — нативный MCUB-fork порт транскрибации Whisper.
@@ -576,7 +576,7 @@ class WhisperMod(ModuleBase):
         "en": "Speech-to-text via OpenAI & Groq Whisper with multi-key rotation and API model/limit parsing",
     }
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_wmodels": "[openai|groq] [модель] — список STT-моделей из API, выбор и лимиты",
             "cmd_whispermodels": "Алиас wmodels: список STT-моделей, выбор и лимиты",
@@ -596,6 +596,7 @@ class WhisperMod(ModuleBase):
             "cmd_gguide": "Groq API setup guide and module status",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
     config = ModuleConfig(
         ConfigValue(
             "api_key",

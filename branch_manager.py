@@ -4,7 +4,7 @@
 
 # name: BranchManager
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Управление ветками и репозиториями юзербота (нативный порт под MCUB)
 """
 BranchManager — нативный MCUB-fork порт модуля @H_SunMods.
@@ -153,7 +153,7 @@ class BranchManager(ModuleBase):
         ),
     )
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_branchmanager": "[add <ссылка.git>] — Открыть панель управления версиями",
             "cmd_bm": "[add <ссылка.git>] — Открыть панель управления версиями (алиас)",
@@ -163,6 +163,7 @@ class BranchManager(ModuleBase):
             "cmd_bm": "[add <link.git>] — Open version control panel (alias)",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -229,11 +230,11 @@ class BranchManager(ModuleBase):
 
     def _s(self, key: str) -> str:
         lang = self._lang()
-        table = self.strings.get(lang) or {}
+        table = self._ui_texts.get(lang) or {}
         if key in table:
             return table[key]
         for fallback in ("ru", "en"):
-            table = self.strings.get(fallback) or {}
+            table = self._ui_texts.get(fallback) or {}
             if key in table:
                 return table[key]
         return key

@@ -4,7 +4,7 @@
 
 # name: PMMute
 # author: @ReMMods, @KaguraReMM && ported to mcub by @rootslop
-# version: 1.2.1
+# version: 1.2.2
 # description: Модуль для мута пользователя в ЛС (нативный порт под MCUB)
 """
 PMMute — нативный MCUB-fork порт модуля мута в личных сообщениях.
@@ -49,7 +49,7 @@ class PMMute(ModuleBase):
         "en": "Mute a user in private messages",
     }
 
-    strings = {
+    _ui_texts = {
         "ru": {
             "cmd_pmute": "<время> (например 2h) - Замутить собеседника в ЛС",
             "cmd_punmute": "Снять мут в ЛС",
@@ -63,6 +63,7 @@ class PMMute(ModuleBase):
             "cmd_pmutetime": "Show available mute time formats",
         },
     }
+    strings = _ui_texts  # MCUB descriptions; UI reads _ui_texts (self.strings is replaced by MCUB)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
