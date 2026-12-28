@@ -1,16 +1,16 @@
-# requires: https://files.pythonhosted.org/packages/54/71/37f69f1370f9f2bc9d8fbc1ab90d3b510e4878cd966d63a602c4833f09fa/simple_rule34-1.0.0.8.tar.gz
+# requires: aiohttp pillow
 # meta banner: https://x0.at/FLUT.jpg
 # meta pic: https://x0.at/FLUT.jpg
 # meta developer: @H_SunMods && ported to mcub by @rootslop
 
 # name: Rule34
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.1
+# version: 1.0.2
 # description: Поиск артов rule34 по тегам с листалкой (нативный порт под MCUB)
 """
 Rule34 — нативный MCUB-fork порт модуля @H_SunMods.
 
-Поиск артов по тегам, листалка ⮜/⮞ rich-кнопками, ссылка на оригинал.
+Поиск артов по тегам, листалка кнопками, ссылка на оригинал.
 В оригинале user_id/api_key были захардкожены чужие — в порте их нет:
 укажите свои в конфиге (fcfg Rule34 user_id / api_key, ключ выдаётся
 на rule34.xxx в аккаунте). Без них модуль честно скажет, что нужно
@@ -375,7 +375,7 @@ import uuid
 
 class Rule34(_McubAdapter, ModuleBase):
     name = "Rule34"
-    version = "1.0.1"
+    version = "1.0.2"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Поиск артов rule34 по тегам с листалкой",
@@ -448,72 +448,82 @@ class Rule34(_McubAdapter, ModuleBase):
         super().__init__(*args, **kwargs)
         self._sessions: dict = {}
 
-    @staticmethod
-    def _search_tags(query: str) -> list:
-        return [
-            tag.strip().lower().lstrip("#").replace(" ", "_")
-            for tag in str(query).replace(",", " ").split()
-            if tag.strip()
-        ]
+    _ALIASES = {
+        "genshin": "genshin_impact", "genshinimpact": "genshin_impact",
+        "honkai": "honkai:_star_rail", "hsr": "honkai:_star_rail",
+        "zzz": "zenless_zone_zero", "fgo": "fate/grand_order",
+        "azur": "azur_lane", "arknights": "arknights",
+    }
+
+    @classmethod
+    def _search_tags(cls, query: str) -> list:
+        tags = []
+        for tag in str(query).replace(",", " ").split():
+            tag = tag.strip().lower().lstrip("#").replace(" ", "_")
+            if tag:
+                tags.append(cls._ALIASES.get(tag, tag))
+        return tags
 
     def _creds(self):
         user_id = self._cfg("user_id", "").strip()
         api_key = self._cfg("api_key", "").strip()
         return user_id, api_key
 
-    async def _fetch_post(self, query: str, page: int):
-        """Один пост: {url, tags, id} или None. Lib, иначе HTTP API."""
+    async def _fetch_posts(self, query: str, pid: int = 0) -> list:
+        """Пачка постов строго по тегам. Случайное без тега не отдаём."""
         user_id, api_key = self._creds()
         if not user_id or not api_key:
-            return None
+            return []
+        wanted = [t for t in self._search_tags(query)
+                  if ":" not in t and not t.startswith("-")]
         tags = self._search_tags(query) + ["sort:random"]
-        try:
-            from SimpleRule34 import Rule34Api
-        except Exception:
-            Rule34Api = None
-        if Rule34Api is not None:
-            try:
-                api = Rule34Api(user_id=int(user_id), api_key=api_key)
-                posts = await api.post.get_list(tags=tags, amount=1, page=page)
-                if not posts:
-                    return None
-                post = posts[0]
-                return {
-                    "url": str(post.file.url),
-                    "tags": list(getattr(post, "tags", []) or []),
-                    "id": getattr(post, "id", ""),
-                }
-            except Exception:
-                logger.exception("Rule34: SimpleRule34 failed, trying HTTP")
         try:
             import aiohttp
         except Exception:
-            return None
+            return []
         params = {
             "page": "dapi", "s": "post", "q": "index", "json": "1",
-            "tags": " ".join(tags), "limit": "1", "pid": str(page),
+            "tags": " ".join(tags), "limit": "100", "pid": str(pid),
             "user_id": user_id, "api_key": api_key,
         }
         try:
-            async with aiohttp.ClientSession() as session:
+            async with aiohttp.ClientSession(headers={
+                    "User-Agent": "Mozilla/5.0"}) as session:
                 async with session.get(
                         "https://api.rule34.xxx/index.php", params=params,
-                        timeout=aiohttp.ClientTimeout(total=20)) as resp:
+                        timeout=aiohttp.ClientTimeout(total=25)) as resp:
                     if resp.status != 200:
-                        return None
+                        logger.warning("Rule34: API HTTP %s", resp.status)
+                        return []
                     data = await resp.json(content_type=None)
-            if not data:
-                return None
-            post = data[0] if isinstance(data, list) else data
-            url = post.get("file_url") or post.get("sample_url") or ""
-            if not url:
-                return None
-            return {"url": url,
-                    "tags": str(post.get("tags", "")).split(),
-                    "id": post.get("id", "")}
         except Exception:
             logger.exception("Rule34: HTTP API failed")
-            return None
+            return []
+        if not isinstance(data, list):
+            return []
+        posts = []
+        for post in data:
+            post_tags = str(post.get("tags", "")).split()
+            # API при несуществующем теге отдаёт всё подряд — отсекаем.
+            if wanted and not all(t in post_tags for t in wanted):
+                continue
+            url = post.get("file_url") or post.get("sample_url") or ""
+            if not url:
+                continue
+            posts.append({
+                "url": url,
+                "sample": post.get("sample_url") or "",
+                "preview": post.get("preview_url") or "",
+                "tags": post_tags,
+                "id": post.get("id", ""),
+                "width": int(post.get("width") or 0),
+                "height": int(post.get("height") or 0),
+            })
+        return posts
+
+    async def _fetch_post(self, query: str, page: int):
+        posts = await self._fetch_posts(query, page)
+        return posts[0] if posts else None
 
     def _post_rich(self, session: dict, post: dict) -> str:
         tags = " ".join(f"#{t}" for t in post["tags"][:6])
@@ -523,8 +533,11 @@ class Rule34(_McubAdapter, ModuleBase):
         return (f"<figure><img src=\"{url}\"/></figure>"
                 f"<p>{self._richify(caption)}</p>")
 
-    def _post_text(self, post: dict) -> str:
-        tags = " ".join(f"#{t}" for t in post["tags"][:6])
+    def _post_text(self, post: dict, query: str = "") -> str:
+        wanted = self._search_tags(query)
+        ordered = [t for t in wanted if t in post["tags"]] + [
+            t for t in post["tags"] if t not in wanted]
+        tags = " ".join(f"#{t}" for t in ordered[:6])
         return (f"{EMOJI['search']} <b>{self._s('porn_tags')}</b> "
                 f"{html.escape(tags) if tags else self._s('no_tags')}\n"
                 f"{EMOJI['link']} <a href=\"{html.escape(str(post['url']), quote=True)}\">"
@@ -559,73 +572,148 @@ class Rule34(_McubAdapter, ModuleBase):
         return [[self._inline_button(b) if isinstance(b, dict) else b
                  for b in row] for row in rows or []]
 
-    async def _send_photo_form(self, event, post, rows) -> bool:
+    async def _download_media(self, post):
+        """Качаем сами и ужимаем: внешний URL и absurd_res PNG Telegram не ест."""
+        import os
+        import tempfile
+        candidates = []
+        huge = max(post.get("width", 0), post.get("height", 0)) > 2560
+        order = ([post.get("sample"), post.get("url"), post.get("preview")]
+                 if huge else
+                 [post.get("url"), post.get("sample"), post.get("preview")])
+        for url in order:
+            if url and url not in candidates:
+                candidates.append(url)
+        try:
+            import aiohttp
+        except Exception:
+            return None
+        for url in candidates:
+            try:
+                async with aiohttp.ClientSession(headers={
+                        "User-Agent": "Mozilla/5.0",
+                        "Referer": "https://rule34.xxx/"}) as session:
+                    async with session.get(
+                            url, timeout=aiohttp.ClientTimeout(total=60)) as resp:
+                        if resp.status != 200:
+                            continue
+                        data = await resp.read()
+                if not data or len(data) > 45 * 1024 * 1024:
+                    continue
+                ext = str(url).lower().split("?")[0].rsplit(".", 1)[-1]
+                if ext not in ("jpg", "jpeg", "png", "gif", "mp4", "webm", "webp"):
+                    ext = "jpg"
+                # Большие картинки ужимаем в JPEG до 1920px.
+                if ext in ("jpg", "jpeg", "png", "webp") and (
+                        len(data) > 4 * 1024 * 1024 or huge):
+                    try:
+                        import io
+                        from PIL import Image
+                        img = Image.open(io.BytesIO(data)).convert("RGB")
+                        img.thumbnail((1920, 1920))
+                        buf = io.BytesIO()
+                        img.save(buf, "JPEG", quality=85)
+                        data, ext = buf.getvalue(), "jpg"
+                    except Exception:
+                        if len(data) > 9 * 1024 * 1024:
+                            continue
+                fd, path = tempfile.mkstemp(prefix="r34_", suffix="." + ext)
+                with os.fdopen(fd, "wb") as fh:
+                    fh.write(data)
+                return path
+            except Exception:
+                logger.exception("Rule34: download failed %s", url)
+        return None
+
+    @staticmethod
+    def _cleanup(path) -> None:
+        try:
+            import os
+            if path and os.path.exists(path):
+                os.remove(path)
+        except Exception:
+            pass
+
+    async def _send_photo_form(self, event, post, rows, query="") -> bool:
         chat_id = getattr(event, "chat_id", None) or getattr(
             self._msg(event), "chat_id", None)
         form = getattr(self.subinline, "form", None)
-        text = self._post_text(post)
-        if form is not None and chat_id:
-            attempts = [{"media": post["url"],
-                         "media_type": self._media_type(post["url"])}]
-            if attempts[0]["media_type"] == "video":
-                attempts.append({"media": post["url"],
-                                 "media_type": "document"})
-            attempts.append({})
-            for extra in attempts:
-                try:
-                    success, _msg = await form(
-                        chat_id, text, buttons=self._buttons(rows),
-                        ttl=86400, parse_mode="html", **extra)
-                    if success:
-                        try:
-                            await self._msg(event).delete()
-                        except Exception:
-                            pass
-                        return True
-                except Exception as e:
-                    logger.warning("Rule34: inline form failed: %s", e)
-        await self._answer(event, text)
-        return False
+        text = self._post_text(post, query)
+        local = await self._download_media(post)
+        try:
+            if form is not None and chat_id:
+                attempts = []
+                if local:
+                    attempts.append({"media": local,
+                                     "media_type": self._media_type(local)})
+                attempts.append({"media": post.get("sample") or post["url"],
+                                 "media_type": self._media_type(post["url"])})
+                attempts.append({})
+                for extra in attempts:
+                    try:
+                        success, _msg = await form(
+                            chat_id, text, buttons=self._buttons(rows),
+                            ttl=86400, parse_mode="html", **extra)
+                        if success:
+                            try:
+                                await self._msg(event).delete()
+                            except Exception:
+                                pass
+                            return True
+                    except Exception as e:
+                        logger.warning("Rule34: inline form failed: %s", e)
+            await self._answer(event, text)
+            return False
+        finally:
+            self._cleanup(local)
 
-    async def _edit_photo_call(self, call, post, rows) -> bool:
+    async def _edit_photo_call(self, call, post, rows, query="") -> bool:
         buttons = self._buttons(rows)
-        text = self._post_text(post)
-        attempts = []
+        text = self._post_text(post, query)
+        local = await self._download_media(post)
         try:
-            from telethon.tl.types import (
-                InputMediaDocumentExternal, InputMediaPhotoExternal)
-            cls = (InputMediaPhotoExternal
-                   if self._media_type(post["url"]) == "photo"
-                   else InputMediaDocumentExternal)
-            attempts.append({"media": cls(url=str(post["url"]))})
-        except Exception:
-            pass
-        attempts.append({"file": post["url"]})
-        attempts.append({})
-        targets = [call]
-        try:
-            from core.lib.types.inline_message import InlineMessage
-            targets.append(InlineMessage.from_event(call, kernel=self.kernel))
-        except Exception:
-            pass
-        for extra in attempts:
-            for target in targets:
-                try:
-                    await target.edit(text, buttons=buttons,
-                                      parse_mode="html", **extra)
-                    return True
-                except Exception as e:
-                    if "MessageNotModified" in type(e).__name__:
+            attempts = []
+            if local:
+                attempts.append({"file": local})
+            try:
+                from telethon.tl.types import (
+                    InputMediaDocumentExternal, InputMediaPhotoExternal)
+                cls = (InputMediaPhotoExternal
+                       if self._media_type(post["url"]) == "photo"
+                       else InputMediaDocumentExternal)
+                attempts.append({"media": cls(
+                    url=str(post.get("sample") or post["url"]))})
+            except Exception:
+                pass
+            attempts.append({"file": post.get("sample") or post["url"]})
+            attempts.append({})
+            targets = [call]
+            try:
+                from core.lib.types.inline_message import InlineMessage
+                targets.append(InlineMessage.from_event(
+                    call, kernel=self.kernel))
+            except Exception:
+                pass
+            for extra in attempts:
+                for target in targets:
+                    try:
+                        await target.edit(text, buttons=buttons,
+                                          parse_mode="html", **extra)
                         return True
-                    logger.warning("Rule34: form edit failed: %s", e)
-        return False
+                    except Exception as e:
+                        if "MessageNotModified" in type(e).__name__:
+                            return True
+                        logger.warning("Rule34: form edit failed: %s", e)
+            return False
+        finally:
+            self._cleanup(local)
 
     def _nav_rows(self, sid: str, post: dict) -> list:
         return [
             [
-                {"text": "⮜", "callback": self._cb_page, "args": (sid, -1)},
+                {"text": "< Назад", "callback": self._cb_page, "args": (sid, -1)},
                 {"text": "🔗", "url": str(post["url"])},
-                {"text": "⮞", "callback": self._cb_page, "args": (sid, 1)},
+                {"text": "Вперёд >", "callback": self._cb_page, "args": (sid, 1)},
             ],
             [{"text": self._s("close"), "callback": self._cb_close,
               "args": (sid,)}],
@@ -639,16 +727,19 @@ class Rule34(_McubAdapter, ModuleBase):
         if next_page < 0:
             return await self._answer_call(
                 call, self._s("back_alert"), alert=True)
-        post = session["posts"].get(next_page)
-        if post is None:
-            post = await self._fetch_post(session["query"], next_page)
-            if not post:
+        while next_page >= len(session["posts"]):
+            session["pid"] += 1
+            more = await self._fetch_posts(session["query"], session["pid"])
+            known = {p["id"] for p in session["posts"]}
+            more = [p for p in more if p["id"] not in known]
+            if not more:
                 return await self._answer_call(
                     call, self._s("end_alert"), alert=True)
-            session["posts"][next_page] = post
+            session["posts"].extend(more)
         session["page"] = next_page
+        post = session["posts"][next_page]
         if not await self._edit_photo_call(
-                call, post, self._nav_rows(sid, post)):
+                call, post, self._nav_rows(sid, post), session["query"]):
             await self._answer_call(call, self._s("error"), alert=True)
 
     @command("r34", doc_ru="<теги> — Найти арт: r34 genshin | r34 solo hentai",
@@ -669,14 +760,14 @@ class Rule34(_McubAdapter, ModuleBase):
                 f"{EMOJI['warning']} "
                 + self._s("no_creds").format(p=self._p()))
         await self._answer(message, f"{EMOJI['clock']} {self._s('searching')}")
-        post = await self._fetch_post(args, 0)
-        if not post:
+        posts = await self._fetch_posts(args, 0)
+        if not posts:
             return await self._answer(
                 message, f"{EMOJI['error']} {self._s('not_found')}")
         if len(self._sessions) >= 20:
             self._sessions.pop(next(iter(self._sessions)))
         sid = uuid.uuid4().hex[:8]
-        session = {"query": args, "page": 0, "posts": {0: post}}
+        session = {"query": args, "page": 0, "pid": 0, "posts": posts}
         self._sessions[sid] = session
         await self._send_photo_form(
-            message, post, self._nav_rows(sid, post))
+            message, posts[0], self._nav_rows(sid, posts[0]), args)
