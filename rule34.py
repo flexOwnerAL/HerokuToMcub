@@ -5,7 +5,7 @@
 
 # name: Rule34
 # author: @H_SunMods && ported to mcub by @rootslop
-# version: 1.0.0
+# version: 1.0.1
 # description: Поиск артов rule34 по тегам с листалкой (нативный порт под MCUB)
 """
 Rule34 — нативный MCUB-fork порт модуля @H_SunMods.
@@ -375,7 +375,7 @@ import uuid
 
 class Rule34(_McubAdapter, ModuleBase):
     name = "Rule34"
-    version = "1.0.0"
+    version = "1.0.1"
     author = "@H_SunMods && ported to mcub by @rootslop"
     description = {
         "ru": "Поиск артов rule34 по тегам с листалкой",
@@ -530,6 +530,96 @@ class Rule34(_McubAdapter, ModuleBase):
                 f"{EMOJI['link']} <a href=\"{html.escape(str(post['url']), quote=True)}\">"
                 f"{html.escape(str(post['url']))}</a>")
 
+
+    # ----- обычная inline-форма с фото (rich external img не рендерится) -----
+    @staticmethod
+    def _media_type(url) -> str:
+        ext = str(url).lower().split("?")[0].rsplit(".", 1)[-1]
+        if ext == "gif":
+            return "gif"
+        if ext in ("mp4", "webm", "mov"):
+            return "video"
+        return "photo"
+
+    def _inline_button(self, btn):
+        label = re.sub(r"<[^>]+>", "", str(btn.get("text", ""))).strip() or " "
+        if btn.get("url"):
+            try:
+                return self.Button.url(label, str(btn["url"]))
+            except Exception:
+                pass
+        kwargs = {"args": tuple(btn.get("args") or ()), "ttl": 86400}
+        try:
+            return self.Button.inline(label, btn.get("callback"), **kwargs)
+        except Exception:
+            kwargs.pop("ttl", None)
+            return self.Button.inline(label, btn.get("callback"), **kwargs)
+
+    def _buttons(self, rows):
+        return [[self._inline_button(b) if isinstance(b, dict) else b
+                 for b in row] for row in rows or []]
+
+    async def _send_photo_form(self, event, post, rows) -> bool:
+        chat_id = getattr(event, "chat_id", None) or getattr(
+            self._msg(event), "chat_id", None)
+        form = getattr(self.subinline, "form", None)
+        text = self._post_text(post)
+        if form is not None and chat_id:
+            attempts = [{"media": post["url"],
+                         "media_type": self._media_type(post["url"])}]
+            if attempts[0]["media_type"] == "video":
+                attempts.append({"media": post["url"],
+                                 "media_type": "document"})
+            attempts.append({})
+            for extra in attempts:
+                try:
+                    success, _msg = await form(
+                        chat_id, text, buttons=self._buttons(rows),
+                        ttl=86400, parse_mode="html", **extra)
+                    if success:
+                        try:
+                            await self._msg(event).delete()
+                        except Exception:
+                            pass
+                        return True
+                except Exception as e:
+                    logger.warning("Rule34: inline form failed: %s", e)
+        await self._answer(event, text)
+        return False
+
+    async def _edit_photo_call(self, call, post, rows) -> bool:
+        buttons = self._buttons(rows)
+        text = self._post_text(post)
+        attempts = []
+        try:
+            from telethon.tl.types import (
+                InputMediaDocumentExternal, InputMediaPhotoExternal)
+            cls = (InputMediaPhotoExternal
+                   if self._media_type(post["url"]) == "photo"
+                   else InputMediaDocumentExternal)
+            attempts.append({"media": cls(url=str(post["url"]))})
+        except Exception:
+            pass
+        attempts.append({"file": post["url"]})
+        attempts.append({})
+        targets = [call]
+        try:
+            from core.lib.types.inline_message import InlineMessage
+            targets.append(InlineMessage.from_event(call, kernel=self.kernel))
+        except Exception:
+            pass
+        for extra in attempts:
+            for target in targets:
+                try:
+                    await target.edit(text, buttons=buttons,
+                                      parse_mode="html", **extra)
+                    return True
+                except Exception as e:
+                    if "MessageNotModified" in type(e).__name__:
+                        return True
+                    logger.warning("Rule34: form edit failed: %s", e)
+        return False
+
     def _nav_rows(self, sid: str, post: dict) -> list:
         return [
             [
@@ -557,9 +647,8 @@ class Rule34(_McubAdapter, ModuleBase):
                     call, self._s("end_alert"), alert=True)
             session["posts"][next_page] = post
         session["page"] = next_page
-        rich = self._post_rich(session, post) + self._rich_html(
-            "", self._nav_rows(sid, post))
-        if not await self._edit_call_rich(call, rich):
+        if not await self._edit_photo_call(
+                call, post, self._nav_rows(sid, post)):
             await self._answer_call(call, self._s("error"), alert=True)
 
     @command("r34", doc_ru="<теги> — Найти арт: r34 genshin | r34 solo hentai",
@@ -589,7 +678,5 @@ class Rule34(_McubAdapter, ModuleBase):
         sid = uuid.uuid4().hex[:8]
         session = {"query": args, "page": 0, "posts": {0: post}}
         self._sessions[sid] = session
-        await self._send_rich(
-            message, self._post_rich(session, post),
-            rows=self._nav_rows(sid, post),
-            fallback_text=self._post_text(post), ttl=86400)
+        await self._send_photo_form(
+            message, post, self._nav_rows(sid, post))
